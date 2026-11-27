@@ -700,67 +700,6 @@ def l1_tracking_api():
     return jsonify({'tracking': result})
 
 
-@app.route('/api/l0-tracking')
-def l0_tracking_api():
-    """ETF attualmente in L0 (Deep Recovery) con dati di ingresso e performance."""
-    from datetime import date as date_type
-    import numpy as np
-
-    entries = db.get_all_l0_entries()
-    today   = date_type.today()
-
-    fund_names = {}
-    try:
-        with open('data/dashboard_data.json', 'r') as f:
-            dash = json.load(f)
-        for lv_funds in dash.get('levels', {}).values():
-            for etf in lv_funds:
-                isin = etf.get('isin') or ''
-                if isin:
-                    fund_names[isin] = etf.get('nome', isin)
-        for etf in dash.get('l0_funds', []):
-            isin = etf.get('isin') or ''
-            if isin:
-                fund_names[isin] = etf.get('nome', isin)
-    except Exception:
-        pass
-
-    result = []
-    for isin, entry in entries.items():
-        entry_date  = entry['entry_date']
-        entry_price = entry['entry_price']
-        panic_low   = entry.get('panic_low')
-        ed = entry_date if isinstance(entry_date, date_type) else date_type.fromisoformat(str(entry_date))
-
-        df_p = db.get_close_by_isin(isin, days=3)
-        current_price = None
-        if not df_p.empty:
-            current_price = float(df_p.iloc[-1]['Close'])
-
-        try:
-            days_in_l0 = max(1, int(np.busday_count(ed, today)) + 1)
-        except Exception:
-            days_in_l0 = 1
-
-        pct_gain = None
-        if current_price and entry_price:
-            pct_gain = round((current_price - float(entry_price)) / float(entry_price) * 100, 2)
-
-        result.append({
-            'isin':             isin,
-            'fund_name':        fund_names.get(isin, isin),
-            'entry_date':       ed.isoformat(),
-            'entry_price':      float(entry_price),
-            'panic_low':        float(panic_low) if panic_low else None,
-            'current_price':    current_price,
-            'pct_gain':         pct_gain,
-            'days_in_l0':       days_in_l0,
-            'livello_display':  entry.get('livello_display', 'L0'),
-        })
-
-    return jsonify({'tracking': result})
-
-
 @app.route('/api/l1-exits')
 def l1_exits_api():
     """Uscite da L1 degli ultimi 30 giorni."""
@@ -880,36 +819,10 @@ def action_summary():
     except Exception as e:
         print(f"action-summary: nuovi ingressi L1 falliti: {e}")
 
-    # Nuovi ingressi L0
-    try:
-        for isin, entry in db.get_all_l0_entries().items():
-            if isin in held_isins:
-                continue
-            ed = entry['entry_date']
-            ed = ed if isinstance(ed, date_type) else date_type.fromisoformat(str(ed))
-            if ed == today:
-                items.append({'level': 'info', 'icon': '🆕', 'isin': isin,
-                              'text': f"Nuovo ingresso L0: {isin} {fund_names.get(isin, '')} — valuta apertura posizione".strip()})
-    except Exception as e:
-        print(f"action-summary: nuovi ingressi L0 falliti: {e}")
-
     order = {'action': 0, 'warn': 1, 'info': 2}
     items.sort(key=lambda x: order.get(x['level'], 9))
 
     return jsonify({'items': items, 'count': len(items), 'timestamp': datetime.now().isoformat()})
-
-
-@app.route('/api/l2-watchlist')
-def get_l2_watchlist():
-    """Ritorna lista ETF in L2 Readiness watchlist (in_watchlist=true)."""
-    try:
-        if not db or not db.connection:
-            return jsonify([])
-        watchlist = db.get_l2_watchlist_active()
-        return jsonify(watchlist)
-    except Exception as e:
-        print(f"L2 watchlist error: {e}")
-        return jsonify([])
 
 
 @app.route('/api/approach-radar')

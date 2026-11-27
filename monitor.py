@@ -434,17 +434,6 @@ class ETFMonitor:
             elif l2_smoothed_score >= 70:
                 add_log(f"    🟨 L2 READINESS: raw={l2_readiness_score:.0f} smoothed={l2_smoothed_score:.0f} (watchlist)")
 
-            # Persisti lo stato nel DB — senza questa scrittura la tab "L2 Readiness"
-            # della dashboard resta sempre vuota (legge da etf_l2_watchlist via
-            # /api/l2-watchlist, il punteggio calcolato sopra non arrivava mai qui).
-            # Richiede un ISIN valido: la tabella ha isin come chiave primaria.
-            if isin:
-                self.db.update_l2_watchlist_state(
-                    isin, ticker, l2_readiness_score,
-                    l2_smooth_state['in_watchlist'],
-                    l2_smoothed_score, l2_readiness_score
-                )
-
         except Exception as e:
             add_log(f"    ⚠️  L2 readiness score error: {e}")
 
@@ -825,12 +814,9 @@ class ETFMonitor:
         # (l'email che abbiamo appena scelto come unica email di ingresso) non
         # ha mai potuto segnalare correttamente un ingresso reale.
         existing_l1 = self.db.get_all_l1_entries()
-        existing_l0 = self.db.get_all_l0_entries()
 
         current_l1_isins  = set()
-        current_l0_isins  = set()
         new_l1_entries    = []
-        new_l0_entries    = []
         portfolio_signals = []
 
         for r in results:
@@ -838,83 +824,6 @@ class ETFMonitor:
             suggested = a.get('suggested_level', r['livello'])
             isin      = r.get('isin', '') or r['ticker']
             price     = a.get('current_price')
-
-            # ── L0 tracking ──────────────────────────────────────────────────
-            if suggested == 0:
-                current_l0_isins.add(isin)
-
-                # PRIORITÀ 1 FASE 2 — Check invalidazione: prezzo < trigger_low_price
-                l0_state = self.db.get_l0_state(isin)
-                if l0_state and l0_state.get('trigger_low_price'):
-                    trigger_low = l0_state['trigger_low_price']
-                    if price and float(price) < trigger_low:
-                        # Invalidazione: prezzo ha rotto il support → reset
-                        self.db.remove_l0_entry(isin)
-                        suggested = 3  # Ricade a L3
-                        add_log(f"    ❌ L0 INVALIDAZIONE: prezzo {price:.2f} < trigger_low {trigger_low:.2f}")
-                        continue  # Skip rest L0 processing
-
-                # Fix 2026-08-05: rimossa la promozione automatica L0 → L2 su recovery_signal
-                # confermato. Era la stessa logica della γ ora rimossa da suggest_level_0()
-                # (vedi commento lì) applicata via un percorso diverso (etf_l0_tracking):
-                # usava _get_l0_confirmation_signal — la stessa funzione richiesta per
-                # CONFERMARE l'ingresso FAST/SLOW — come se fosse un segnale di USCITA.
-                # L0 punta a inversioni di medio-lungo periodo: un ETF resta classificato
-                # L0 finché non perde davvero i requisiti (β RSI<25, o invalidazione sotto
-                # trigger_low_price qui sotto), non solo perché il recupero si conferma.
-
-                # Estrai confirmation_mode e trigger_low_price per TUTTI i L0 (new o existing).
-                # Fix 2026-08-05: prima leggeva da a.get('l0_regime_filter', {}).get('regime_type')
-                # — un calcolo parallelo (l0_detect_regime_filter, solo informativo) con valori
-                # 'fast_crash'/'slow_bear'/'none' mai uguali a 'FAST'/'SLOW' attesi altrove, e
-                # comunque mai presente in 'a'. La fonte vera e' l0_data.l0_regime_mode, impostato
-                # da suggest_level_0() quando il percorso FAST/SLOW determina davvero l'ingresso.
-                confirmation_mode = a.get('l0_data', {}).get('l0_regime_mode')  # 'FAST' or 'SLOW' o None
-                trigger_low_price = price  # Il prezzo al momento del trigger
-
-                if isin not in existing_l0:
-                    # NUOVO L0 entry
-                    if price:
-                        panic_low = a.get('l0_data', {}).get('panic_low')
-                        self.db.set_l0_entry(isin, today_str, price, panic_low,
-                                           confirmation_mode=confirmation_mode,
-                                           trigger_low_price=trigger_low_price)
-                    add_log(f"  NUOVO L0: {r['nome'][:40]} (mode={confirmation_mode})")
-                    new_l0_entries.append({
-                        'isin':              isin,
-                        'ticker':            r['ticker'],
-                        'nome':              r['nome'],
-                        'price':             float(price) if price else None,
-                        'panic_low':         a.get('l0_data', {}).get('panic_low'),
-                        'rsi':               a.get('rsi'),
-                        'distance_from_peak': a.get('l0_data', {}).get('distance_from_peak'),
-                        'confirmation_mode': confirmation_mode,
-                    })
-                else:
-                    # L0 entry ESISTENTE — aggiorna confirmation_mode se NULL
-                    l0_state = self.db.get_l0_state(isin)
-                    if l0_state and not l0_state.get('confirmation_mode'):
-                        self.db.update_l0_state(isin, confirmation_mode=confirmation_mode,
-                                               trigger_low_price=trigger_low_price)
-                        add_log(f"  UPDATE L0: {r['nome'][:40]} (mode={confirmation_mode})")
-
-                # Calcola e salva livello_display per tracking L0
-                if price:
-                    famiglia = ETFTechnicalAnalyzer.detect_family(r.get('categoria', ''))
-                    analyzer = ETFTechnicalAnalyzer(famiglia=famiglia)
-                    ema20 = a.get('ema20')
-                    close_series = a.get('close_series')
-
-                    livello_display = 'L0'
-                    if ema20 is not None and float(price) > ema20:
-                        livello_display = 'L2'
-                        if close_series is not None:
-                            sma50 = analyzer._sma(close_series.astype(float), 50)
-                            sma50_v = analyzer._fval(sma50)
-                            if sma50_v is not None and float(price) > sma50_v:
-                                livello_display = 'L1'
-
-                    self.db.update_l0_livello_display(isin, livello_display)
 
             # ── L1 tracking ──────────────────────────────────────────────────
             if suggested == 1:
@@ -1043,12 +952,6 @@ class ETFMonitor:
             # })
             self.db.remove_l1_entry(isin)
 
-        # ── Uscite da L0 ──────────────────────────────────────────────────────
-        for isin in list(existing_l0.keys()):
-            if isin not in current_l0_isins:
-                add_log(f"  USCITA L0: {isin}")
-                self.db.remove_l0_entry(isin)
-
         # ── INVIO ALERT STOP LOSS TRIGGERATI ────────────────────────────────
         for sl_exit in sl_triggered_exits:
             add_log(f"  📧 Alert SL: {sl_exit['nome'][:40]} — Registrato (no email)")
@@ -1076,9 +979,9 @@ class ETFMonitor:
             self.db.remove_l1_entry(sl_exit['isin'])
 
         # ── Invio email ────────────────────────────────────────────────────────
-        if new_l1_entries or new_l0_entries:
-            add_log(f"  Email nuovi ingressi: L1={len(new_l1_entries)} L0={len(new_l0_entries)}")
-            self.alert_system.send_new_entries(new_l1_entries, new_l0_entries)
+        if new_l1_entries:
+            add_log(f"  Email nuovi ingressi: L1={len(new_l1_entries)}")
+            self.alert_system.send_new_entries(new_l1_entries, [])
         else:
             add_log("  Nessun nuovo ingresso oggi")
 
@@ -1384,221 +1287,6 @@ class ETFMonitor:
                     m, y = 1, y + 1
         if created:
             add_log(f"PAC auto-tracking: {created} versamenti generati dai piani")
-
-    def _update_portfolio_l0_suggerito(self, results: list) -> list:
-        """
-        STEP 7 — Aggiorna SL/TP suggeriti per posizioni L0 attive.
-
-        Ritorna la lista dei nuovi eventi di "stringimento tattico" (Stop che
-        entra o avanza nella fascia di avvicinamento al TP, vedi
-        order_pricing.py) rilevati in QUESTO giro — usata da monitor.py per
-        l'alert email dedicato (2026-08-20, non aspettare il resoconto serale).
-
-        Fix 2026-08-05: prima l'uscita reale passava da check_l0_exit() (kill switch,
-        bear trap RSI<25, stop assoluto min30gg, timeout 45gg) — la stessa contraddizione
-        già corretta su L1: il sistema non esegue mai ordini in automatico. Sostituito
-        allora con un tocco di SL/TP che marcava 'exited' in automatico nel DB — una
-        contraddizione più sottile ma identica nella sostanza (il prezzo di chiusura
-        calcolato qui non è mai garanzia del prezzo reale eseguito su Directa). Fix
-        2026-08-22: rimosso anche questo automatismo, vedi punto 4. La posizione NON
-        viene mai riclassificata a L1/L2: resta in portafoglio L0 finché l'utente non
-        conferma manualmente l'uscita reale, coerente con la logica "medio-lungo
-        periodo" di L0.
-
-        Per ogni entry in portafoglio L0:
-        1. Recupera dati di mercato (price, ema20)
-        2. Chiama calculate_sl_suggerito_l0() → SL trailing progressivo
-        3. Chiama calculate_tp_suggerito_l0() → TP fisso di famiglia
-        4. Se il prezzo tocca SL o TP: SOLO log/alert informativo (mai 'exited'
-           automatico — l'unica uscita reale è la conferma manuale dell'utente in
-           dashboard col prezzo davvero eseguito su Directa)
-        5. Sempre: salva SL/TP e contatori aggiornati (posizione resta 'active')
-        """
-        tightening_events = []
-        conn = None
-        try:
-            # Leggi tutte le entry L0 attive
-            query = """
-                SELECT id, isin, entry_date, entry_price, fund_name,
-                       days_no_recovery, stallo_counter, broker, tp_proximity_stop_max,
-                       sl_suggerito
-                FROM etf_portfolio_entries
-                WHERE status = 'active' AND portafoglio = 'L0'
-            """
-            conn = self.db.get_connection()
-            if not conn:
-                add_log("  ⚠️  Nessuna connessione DB")
-                return tightening_events
-
-            try:
-                with conn.cursor() as cur:
-                    cur.execute(query)
-                    rows = cur.fetchall()
-            except Exception as e:
-                add_log(f"  ⚠️  Errore query portfolio L0: {e}")
-                return tightening_events
-
-            if not rows:
-                add_log("  — Nessuna posizione L0 da aggiornare")
-                return tightening_events
-
-            add_log(f"  Aggiornamento {len(rows)} posizioni L0...")
-
-            for entry_id, isin, entry_date_str, entry_price_str, fund_name, days_no_rec, stallo_cnt, broker, prev_tp_stop_max, previous_sl in rows:
-                try:
-                    entry_price = float(entry_price_str) if entry_price_str else None
-                    if not entry_price or entry_price <= 0:
-                        continue
-
-                    # Trova il risultato corrispondente per recuperare i dati di mercato
-                    result = None
-                    for r in results:
-                        if (r.get('isin') == isin or r.get('ticker') == isin):
-                            result = r
-                            break
-
-                    if not result or not result.get('analysis'):
-                        continue
-
-                    a = result['analysis']
-                    current_price = a.get('current_price')
-                    if not current_price:
-                        continue
-
-                    current_price = float(current_price)
-
-                    # Recupera famiglia per i parametri L0
-                    famiglia = ETFTechnicalAnalyzer.detect_family(fund_name or result.get('categoria', ''))
-                    analyzer = ETFTechnicalAnalyzer(famiglia=famiglia)
-                    sl_initial_pct = analyzer.p.get('sl_initial_pct')
-
-                    # Dati di mercato per SL
-                    ema20 = a.get('ema20')
-
-                    # ATR reale dello strumento (non della famiglia) — usato dal ratchet di
-                    # avvicinamento al TP (order_pricing.py) per scegliere il buffer stretto/
-                    # largo. Motivato dal caso reale PHAG/WisdomTree Physical Silver
-                    # (2026-08-22): la famiglia oro_metalli_preziosi ha sl_initial_pct=5%
-                    # (sotto la soglia 7% del buffer largo), ma raggruppa Oro e Argento —
-                    # l'Argento è storicamente molto più volatile del proxy di famiglia
-                    # (ATR14 misurato 2,87% contro un buffer "stretto" pensato per l'1%,
-                    # rischio concreto di whipsaw). L'ATR per-strumento supera questo limite
-                    # senza dover spostare l'intera famiglia (che include anche l'Oro, molto
-                    # meno volatile) su un profilo di rischio diverso.
-                    atr_pct = None
-                    try:
-                        hist_atr = self.db.get_ohlc_by_isin(isin, days=40)
-                        if not hist_atr.empty and len(hist_atr) >= 14:
-                            atr_norm = analyzer._calculate_atr_normalized(
-                                hist_atr['High'], hist_atr['Low'], hist_atr['Close'].astype(float))
-                            if atr_norm is not None:
-                                atr_pct = round(atr_norm * 100, 2)
-                    except Exception as e:
-                        add_log(f"    ⚠️  Errore ATR {isin}: {e}")
-
-                    # CALCOLA SL SUGGERITO — High Watermark + trailing progressivo
-                    # Ottieni il massimo prezzo raggiunto (High Watermark) dal entry_date
-                    max_price = self.db.get_max_price_since(isin, entry_date_str)
-                    if max_price is None or max_price < entry_price:
-                        max_price = entry_price  # Fallback: usa entry se nulla trovato
-                    
-                    sl_data = analyzer.calculate_sl_suggerito_l0(
-                        entry_price, current_price,
-                        max_price=max_price,
-                        previous_sl=previous_sl
-                    )
-                    sl_suggerito = sl_data.get('sl_suggerito')
-                    stage = sl_data.get('stage')
-                    sl_respected = sl_data.get('previous_sl_respected', False)
-
-                    # CALCOLA TP SUGGERITO — target fisso di famiglia
-                    tp_data = analyzer.calculate_tp_suggerito_l0(entry_price, current_price)
-                    tp_suggerito = tp_data.get('tp_suggerito')
-
-                    profit_pct = (current_price - entry_price) / entry_price if entry_price > 0 else 0
-
-                    # Contatore stallo: se profit è tra -1% e +2%
-                    if -0.01 <= profit_pct <= 0.02:
-                        stallo_cnt = (stallo_cnt or 0) + 1
-                    else:
-                        stallo_cnt = 0
-
-                    # Contatore days_no_recovery: se price < EMA20
-                    if ema20 is not None and current_price < ema20:
-                        days_no_rec = (days_no_rec or 0) + 1
-                    else:
-                        days_no_rec = 0
-
-                    # SEGNALI INFORMATIVI — SL/TP raggiunti (SOLO log/alert, MAI un
-                    # automatismo di chiusura: il sistema non esegue mai ordini, l'unica
-                    # uscita reale è la conferma manuale dell'utente in dashboard
-                    # (/api/portfolio/<isin>/exit) col prezzo davvero eseguito su
-                    # Directa — vedi CLAUDE.md "Come opera davvero l'utente". Prima
-                    # questo blocco marcava 'exited' in automatico usando il prezzo di
-                    # chiusura calcolato qui, assumendo che coincidesse col fill reale:
-                    # esattamente la contraddizione già segnalata e corretta su L1 il
-                    # 2026-08-05, qui però era ancora presente. Fix 2026-08-22.
-                    sl_hit = sl_suggerito is not None and current_price <= sl_suggerito
-                    tp_hit = tp_data.get('trigger', False)
-
-                    # Ratchet dello Stop tattico di avvicinamento al TP (order_pricing.py)
-                    # — gira SEMPRE, anche oltre il TP: dato che non si esce mai da soli,
-                    # lo Stop deve restare stretto a ridosso/oltre il target finché
-                    # l'utente non conferma l'uscita reale.
-                    op = compute_order_prices(
-                        current_price, sl_suggerito, tp_suggerito, broker,
-                        previous_tightened_stop=float(prev_tp_stop_max) if prev_tp_stop_max else None,
-                        sl_initial_pct=sl_initial_pct,
-                        atr_pct=atr_pct,
-                    )
-                    tp_proximity_stop_max = op.get('tp_proximity_stop_max')
-                    if op.get('tightened'):
-                        add_log(f"    🔶 Stop tattico stretto a {op['prezzo_stop']:.2f}€ (avvicinamento/superamento TP)")
-                        prev_val = float(prev_tp_stop_max) if prev_tp_stop_max else None
-                        if prev_val is None or abs(tp_proximity_stop_max - prev_val) > 0.0001:
-                            tightening_events.append({
-                                'isin': isin, 'ticker': result.get('ticker'),
-                                'fund_name': fund_name, 'variant': 'L0',
-                                'current_price': current_price,
-                                'prezzo_stop': op.get('prezzo_stop'),
-                                'prezzo_limite_stop': op.get('prezzo_limite_stop'),
-                                'tp_suggerito': tp_suggerito, 'broker': broker,
-                            })
-
-                    # Salva SL, TP e contatori — MAI 'exited' automaticamente
-                    with conn.cursor() as cur:
-                        cur.execute("""
-                            UPDATE etf_portfolio_entries
-                            SET sl_suggerito = %s, sg_suggerito = %s, days_no_recovery = %s,
-                                stallo_counter = %s, stop_loss_updated_at = now(),
-                                tp_proximity_stop_max = %s, stop_loss_l0_suggested = %s
-                            WHERE id = %s
-                        """, (sl_suggerito, tp_suggerito, days_no_rec, stallo_cnt, tp_proximity_stop_max, sl_suggerito, entry_id))
-                        conn.commit()
-
-                    alert_msg = ''
-                    if tp_hit:
-                        alert_msg = ' 🟢 TARGET TP RAGGIUNTO — conferma uscita reale manualmente in dashboard'
-                    elif sl_hit:
-                        alert_msg = ' 🔴 SL RAGGIUNTO — conferma uscita reale manualmente in dashboard'
-                    elif stallo_cnt and stallo_cnt >= 20:
-                        alert_msg = f' ⚠️ STALLO {stallo_cnt}gg'
-                    elif days_no_rec and days_no_rec >= 40:
-                        alert_msg = f' ⏱️ TIMEOUT {days_no_rec}gg'
-
-                    add_log(f"    {fund_name[:40]:40s} | SL: {sl_suggerito:.2f}€ ({stage}) | TP: {tp_suggerito:.2f}€{alert_msg}")
-
-                except Exception as e:
-                    add_log(f"    ⚠️  Errore L0 {isin}: {type(e).__name__}: {e}")
-                    continue
-
-        except Exception as e:
-            add_log(f"  ⚠️  Errore generale L0: {e}")
-        finally:
-            if conn is not None:
-                conn.close()
-
-        return tightening_events
 
     def _build_favorites_digest(self, results: list) -> list:
         """
