@@ -8,7 +8,6 @@ Fonte dati: JustETF (solo Close) e yfinance (OHLCV legacy).
 
 import os
 import pandas as pd
-from datetime import datetime, timedelta
 from typing import Optional, List, Dict
 import logging
 
