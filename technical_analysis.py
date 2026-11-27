@@ -1293,7 +1293,7 @@ class ETFTechnicalAnalyzer:
 
         if len(prices) < self.ema20_period:
             return {
-                'suggested_level': current_level,
+                'suggested_level': current_level if current_level == 1 else 3,
                 'level_change': False,
                 'reason': f'Dati insufficienti ({len(prices)} giorni)',
                 'reason_codes': ['INSUFFICIENT_DATA'],
@@ -1319,7 +1319,7 @@ class ETFTechnicalAnalyzer:
         if pd.isna(curr_val) or curr_val is None:
             # Not enough data
             return {
-                'suggested_level': current_level,
+                'suggested_level': current_level if current_level == 1 else 3,
                 'level_change': False,
                 'reason': 'Dati insufficienti — prezzo finale non disponibile',
                 'reason_codes': ['NO_CURRENT_PRICE'],
@@ -1598,7 +1598,7 @@ class ETFTechnicalAnalyzer:
 
         elif sma50_v is None:
             # Non abbastanza storico per SMA50 — blocca L1
-            suggested = 2 if days_above_ema20 >= p['days_above_ema'] else 3
+            suggested = 3
             reason    = f'Storico insufficiente per SMA50 (min {self.sma50_period} giorni)'
             reason_codes.append('L2_WATCHLIST' if suggested == 2 else 'L3_MONITOR')
 
@@ -1613,12 +1613,12 @@ class ETFTechnicalAnalyzer:
                 reason_codes.extend(['KILL_SWITCH', 'L1_ENTRY_BLOCKED'])
             elif regime_str != "BULL":
                 # FONDAMENTA: regime deve essere BULL
-                suggested = 2
+                suggested = 3
                 reason    = f'Regime {regime_str} (non BULL): Watchlist — L1 richiede trend rialzista'
                 reason_codes.append('L2_WATCHLIST_REGIME')
             elif sma50_v is not None and current < sma50_v:
                 # FONDAMENTA: prezzo deve stare sopra SMA50 (allineamento assoluto)
-                suggested = 2
+                suggested = 3
                 reason    = f'Prezzo {current:.2f} < SMA50 {sma50_v:.2f}: Watchlist'
                 reason_codes.append('L2_WATCHLIST_PRICE')
             else:
@@ -1631,14 +1631,12 @@ class ETFTechnicalAnalyzer:
             # L2 Watchlist: ETF quasi pronti, >=5/7 condizioni — altrimenti L3.
             # (criterio "trend strutturale" EMA20>SMA50/persistenza scartato: troppo
             # permissivo da solo, il 76% dell'universo lo soddisfa senza essere vicino a L1)
-            if buy_count_finale >= 5:
-                suggested = 2
-                reason    = f'Watchlist — {buy_count}/{min_buy_required} condizioni'
-                reason_codes.append('L2_WATCHLIST')
-            else:
-                suggested = 3
-                reason    = 'Monitoraggio passivo'
-                reason_codes.append('L3_MONITOR')
+            suggested = 3
+            reason    = 'Fuori da AZIONARIO'
+            reason_codes.append('L3_MONITOR')
+
+        # Output ristretto: solo AZIONARIO (1) o fuori (3). L0/L2 rimossi.
+        suggested = suggested if suggested == 1 else 3
 
         # ── CALCOLO STOP LOSS DINAMICO (solo per L1) ───────────────────────────
         sl_data = None
@@ -2406,26 +2404,9 @@ class ETFTechnicalAnalyzer:
         high = df['High'].astype(float).dropna() if has_ohlc else None
         low  = df['Low'].astype(float).dropna() if has_ohlc else None
 
-        # L0 check
-        l0 = self.suggest_level_0(close, high if high is not None else close, low if low is not None else close, current_level)
-
         # L1/L2/L3 check
         level = self.suggest_level(close, current_level, high=high, low=low)
         lc = level['conditions']
-
-        # If L0 entry → override
-        if l0.get('l0_entry') and current_level != 0:
-            level['suggested_level'] = 0
-            level['level_change']    = True
-            level['reason']          = f"L0 Deep Recovery: {l0.get('distance_from_peak', '?')}% dal picco"
-            level['reason_codes']    = ['L0_ENTRY']
-
-        # If in L0 and exit triggered → override
-        if current_level == 0 and l0.get('l0_exit_rule'):
-            level['suggested_level'] = 2
-            level['level_change']    = True
-            level['reason']          = f"Uscita L0 [{l0['l0_exit_rule']}]: {l0.get('l0_exit_trigger', '')}"
-            level['reason_codes']    = [f"L0_EXIT_{l0['l0_exit_rule'].upper()}"]
 
         return {
             'current_price':       round(float(close.iloc[-1]), 4),
@@ -2456,9 +2437,6 @@ class ETFTechnicalAnalyzer:
             'level_reason':        level['reason'],
             'conditions':          lc,
             'buy_count':           level.get('buy_count', 0),
-            'l0_entry':            l0.get('l0_entry', False),
-            'l0_exit_rule':        l0.get('l0_exit_rule'),
-            'l0_data':             l0,
             'data_status':         'ok',
             'analysis_date':       datetime.now().strftime('%Y-%m-%d %H:%M'),
         }
