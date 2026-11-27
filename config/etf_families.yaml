@@ -31,7 +31,7 @@ families:
     entry_mode: STANDARD
     use_smart_6_7_macd: true
     rsi_entry_low: 45
-    rsi_entry_high: 58
+    rsi_entry_high: 66
     rsi_exit_min: 40
     rsi_overbought: 78
     adx_entry: 18
