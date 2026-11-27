@@ -5,7 +5,7 @@ Orchestrazione del sistema:
 1. Legge file Excel con lista ETF (ticker Yahoo Finance + ISIN)
 2. Recupera dati OHLCV via Yahoo Finance
 3. Calcola indicatori tecnici (EMA20, SMA50, SMA200, ADX, RSI)
-4. Gestisce livelli L0/L1/L2/L3
+4. Gestisce il livello AZIONARIO (L1) e FUORI (L3)
 5. Invia alert giornalieri
 6. Genera dashboard JSON
 """
@@ -84,8 +84,8 @@ def build_taxonomy_rollup(dashboard: dict) -> dict:
             rows.append({
                 'nome': name,
                 'n': n,
-                'n_l0': lvls.count(0), 'n_l1': lvls.count(1),
-                'n_l2': lvls.count(2), 'n_l3': lvls.count(3),
+                'n_l1': lvls.count(1),
+                'n_l3': lvls.count(3),
                 'pct_l1l2': round(100 * (lvls.count(1) + lvls.count(2)) / n, 1),
                 'med_1m': _median([e.get('pct_1m') for e in es]),
                 'med_1w': _median([e.get('pct_1w') for e in es]),
@@ -334,8 +334,6 @@ class ETFMonitor:
                                       f'{type(e).__name__}: {e}')
 
         # STEP 9 (L0) rimosso: il livello L0 non è più attivo.
-        l0_entry_signal = {}
-        l0_regime_filter = {}
 
         # STEP 10 — Valuta ingresso L1 con logica tiered (Gate + Quality + Size)
         l1_tiered = {}
@@ -449,10 +447,8 @@ class ETFMonitor:
             'geografia':   geografia,
             'settore':     settore,
             'analysis':  analysis,
-            'l0_signal': l0_entry_signal,
             'l1_tiered': l1_tiered,
             'l1_accelerated': l1_accelerated,  # STEP 12: Accelerated trigger
-            'l0_regime_filter': l0_regime_filter,  # STEP 13: L0 regime
             'l1_seven_conditions': l1_seven_conditions,  # STEP 14: L1 7/7
             'l2_readiness_score': l2_readiness_score,  # STEP 15: L2 screening
         }
@@ -475,7 +471,6 @@ class ETFMonitor:
                 'rsi': None, 'adx': None, 'macd_histogram': None,
                 'suggested_level': level, 'level_change': False,
                 'level_reason': reason, 'conditions': {}, 'buy_count': 0,
-                'l0_entry': False, 'l0_exit_rule': None,
                 'pct_change_1d': None, 'pct_change_1w': None, 'pct_change_1m': None,
                 'data_status': 'no_data',
             }
@@ -547,10 +542,7 @@ class ETFMonitor:
                 ws.cell(row=row, column=COL_MACD,   value=a.get('macd_histogram'))
 
                 # Segnale testuale
-                if suggested == 0:
-                    signal_txt = 'L0 RECOVERY'
-                    color = 'FF6600'
-                elif suggested == 1:
+                if suggested == 1:
                     conds = a.get('buy_count', 0)
                     signal_txt = f'L1 BUY ({conds}/6)'
                     color = '00B050'
@@ -602,7 +594,7 @@ class ETFMonitor:
             'data_source': 'Yahoo Finance',
             'summary': {
                 'total_etfs': len(results),
-                'l0_count': 0, 'l1_count': 0, 'l2_count': 0, 'l3_count': 0,
+'l1_count': 0, 'l2_count': 0, 'l3_count': 0,
                 'alerts_sent': send_daily_report,
             },
             'levels': {0: [], 1: [], 2: [], 3: []},
@@ -658,7 +650,6 @@ class ETFMonitor:
                 'pct_1m':            a.get('pct_change_1m'),
                 'peak_price':        a.get('peak_price'),
                 'drawdown_from_peak': a.get('drawdown_from_peak', 0.0),
-                'l0_entry':          a.get('l0_entry', False),
                 'data_status':       a.get('data_status', 'ok'),
                 # STEP 10: Valutazione tiered L1
                 'l1_tiered_entry':   l1_tiered.get('should_enter', False),
@@ -1039,7 +1030,7 @@ class ETFMonitor:
         try:
             add_log("Generazione dashboard...")
             dashboard = self.generate_dashboard_data(results, send_daily_report=send_daily_report, errors=errors)
-            add_log(f"Dashboard: L0={dashboard['summary']['l0_count']} "
+            add_log(f"Dashboard: "
                     f"L1={dashboard['summary']['l1_count']} "
                     f"L2={dashboard['summary']['l2_count']} "
                     f"L3={dashboard['summary']['l3_count']}")
@@ -1050,7 +1041,7 @@ class ETFMonitor:
                 'last_update': datetime.now().isoformat() + 'Z',
                 'data_source': 'Yahoo Finance',
                 'summary': {'total_etfs': len(results),
-                            'l0_count': 0, 'l1_count': 0, 'l2_count': 0, 'l3_count': 0},
+                            'l1_count': 0, 'l2_count': 0, 'l3_count': 0},
                 'levels': {0: [], 1: [], 2: [], 3: []},
                 'categories': {}
             }

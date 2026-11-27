@@ -1850,7 +1850,7 @@ class ETFTechnicalAnalyzer:
                 'suggested_level': 3, 'level_change': False,
                 'level_reason': 'ETF monetario — monitoraggio passivo (L3)',
                 'conditions': {}, 'buy_count': 0,
-                'l0_entry': False, 'l0_exit_rule': None,
+                
                 'data_status': 'money_market_etf',
                 'analysis_date': datetime.now().strftime('%Y-%m-%d %H:%M'),
             }
@@ -1871,7 +1871,7 @@ class ETFTechnicalAnalyzer:
                 'suggested_level': current_level, 'level_change': False,
                 'level_reason': f'Dati insufficienti: {len(df)} giorni',
                 'conditions': {}, 'buy_count': 0,
-                'l0_entry': False, 'l0_exit_rule': None,
+                
                 'data_status': 'insufficient',
                 'analysis_date': datetime.now().strftime('%Y-%m-%d %H:%M'),
             }
@@ -1895,7 +1895,7 @@ class ETFTechnicalAnalyzer:
                 'suggested_level': current_level, 'level_change': False,
                 'level_reason': f'Dati insufficienti dopo pulizia: {len(close)} giorni validi',
                 'conditions': {}, 'buy_count': 0,
-                'l0_entry': False, 'l0_exit_rule': None,
+                
                 'data_status': 'insufficient_after_cleanup',
                 'analysis_date': datetime.now().strftime('%Y-%m-%d %H:%M'),
             }
