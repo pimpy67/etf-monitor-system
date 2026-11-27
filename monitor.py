@@ -1218,13 +1218,7 @@ class ETFMonitor:
             add_log(f"⚠️  Errore aggiornamento L1 suggerito: {e}")
             add_log(traceback.format_exc())
 
-        # STEP 7 — Aggiorna SL/TP suggerito per portafoglio L0
-        try:
-            add_log("Aggiornamento SL/TP suggerito L0...")
-            tightening_events += self._update_portfolio_l0_suggerito(results) or []
-        except Exception as e:
-            add_log(f"⚠️  Errore aggiornamento L0 suggerito: {e}")
-            add_log(traceback.format_exc())
+        # STEP 7 (SL/TP L0) rimosso: le posizioni L0 si gestiscono solo su Directa.
 
         # STEP 7b — email "avvicinamento TP" rimossa 2026-09-05 (richiesta utente:
         # solo ingressi L1/L0 + digest settimanale). tightening_events resta
