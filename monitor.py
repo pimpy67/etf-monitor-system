@@ -981,7 +981,7 @@ class ETFMonitor:
         # ── Invio email ────────────────────────────────────────────────────────
         if new_l1_entries:
             add_log(f"  Email nuovi ingressi: L1={len(new_l1_entries)}")
-            self.alert_system.send_new_entries(new_l1_entries, [])
+            self.alert_system.send_new_entries(new_l1_entries)
         else:
             add_log("  Nessun nuovo ingresso oggi")
 

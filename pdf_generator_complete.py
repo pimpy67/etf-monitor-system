@@ -143,7 +143,7 @@ def generate_complete_pdf(output_path='data/ETF_Monitor_Documentazione_Completa.
 
     story.append(Paragraph("<b>Come Funziona:</b>", subsection_style))
     story.append(Paragraph(
-        "1. Fonte di verità unica: <b>config/etf_families.yaml</b> contiene TUTTI i parametri L0/L1/L2/L3<br/>"
+        "1. Fonte di verità unica: <b>config/etf_families.yaml</b> contiene TUTTI i parametri<br/>"
         "2. Visualizzazione nel browser: Il tab 'Documentazione Completa' carica il CLAUDE.md in tempo reale<br/>"
         "3. PDF scaricabile: Generato automaticamente da pdf_generator_complete.py — sempre sincronizzato<br/>"
         "4. Nessuna gestione manuale: Il PDF non viene mai scritto a mano, non viene mai committato in git",
@@ -166,8 +166,8 @@ def generate_complete_pdf(output_path='data/ETF_Monitor_Documentazione_Completa.
 
     story.append(Paragraph("<b>Cosa Sono i Parametri?</b>", subsection_style))
     story.append(Paragraph(
-        "I parametri sono <b>'regole di comportamento'</b> che il sistema usa per decidere quando comprare (L1) "
-        "e quando vendere (L0). Sono come le impostazioni di difficoltà di un videogame — cambiano come il sistema "
+        "I parametri sono <b>'regole di comportamento'</b> che il sistema usa per decidere quando comprare (AZIONARIO) "
+        "e quando vendere. Sono come le impostazioni di difficoltà di un videogame — cambiano come il sistema "
         "reagisce al prezzo e al volume.",
         body_style
     ))
@@ -237,14 +237,12 @@ def generate_complete_pdf(output_path='data/ETF_Monitor_Documentazione_Completa.
     story.append(PageBreak())
 
     # SCHEMA LIVELLI
-    story.append(Paragraph("🎯 Schema Livelli — L0, L1, L2, L3", section_style))
+    story.append(Paragraph("🎯 Schema Livelli — AZIONARIO", section_style))
 
     levels_data = [
         ['Livello', 'Nome', 'Significato', 'Azione'],
-        ['L3', 'Universe', 'Monitoraggio passivo', 'Osserva, non comprare'],
-        ['L2', 'Watchlist', 'Non ancora pronto', 'Continua a osservare'],
-        ['L1', 'Core Portfolio', 'COMPRA, è il momento', 'Compra ora, tieni'],
-        ['L0', 'Deep Recovery', 'Prezzo è crollato', 'Compra il crollo'],
+        ['FUORI', 'Non in AZIONARIO', 'Condizioni non soddisfatte', 'Non comprare'],
+        ['AZIONARIO', 'Trend sicuro', 'Tutte le condizioni soddisfatte', 'Compra ora, tieni'],
     ]
 
     levels_table = Table(levels_data, colWidths=[15*mm, 25*mm, 55*mm, 50*mm])
@@ -302,16 +300,6 @@ def generate_complete_pdf(output_path='data/ETF_Monitor_Documentazione_Completa.
         ema_dist = params.get('ema_dist_max')
         if ema_dist is not None:
             table_data.append(['Dist EMA20 Max', f'{ema_dist:.1f}%'])
-
-        l0_entry = params.get('l0_entry', {})
-        if l0_entry:
-            l0_enabled = l0_entry.get('enabled', False)
-            status = "✓ Sì" if l0_enabled else "✗ No"
-            table_data.append(['L0 Abilitato', status])
-
-            l0_dd = l0_entry.get('dd_threshold')
-            if l0_dd is not None:
-                table_data.append(['L0 Drawdown', f'{l0_dd*100:.1f}%'])
 
         sl_initial = params.get('sl_initial_pct')
         if sl_initial is not None:

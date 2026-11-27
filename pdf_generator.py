@@ -118,14 +118,6 @@ def generate_parameters_pdf(output_path='data/ETF_Monitor_Parametri_Riferimento.
     ))
     story.append(Spacer(1, 8))
 
-    story.append(Paragraph(
-        "<b>🐢 MARCIA 2 — Recuperi dai Minimi (L0 Pragmatico):</b><br/>"
-        "Entra sui veri minimi con conferma di ripresa. Usa drawdown realistico (6-10%), RSI moderato (non panico), "
-        "e rimbalzo minimo verificato. Disabilitato per strumenti troppo rischiosi (leva, monetario). "
-        "Parametri: dd_threshold (% sotto picco), rsi_max (soglia RSI), recovery_min_pct (rimbalzo minimo), ema_fast_period (media veloce).",
-        small_style
-    ))
-    story.append(Spacer(1, 15))
 
     story.append(Paragraph(
         "<b>Nota:</b> Questo PDF è generato automaticamente dal file config/etf_families.yaml. "
@@ -155,26 +147,6 @@ def generate_parameters_pdf(output_path='data/ETF_Monitor_Parametri_Riferimento.
         "<br/><br/>"
         "<i>Parametri</i>: target_max_pct = profitto ideale se trend accelera; target_floor_pct = minimo garantito; "
         "slope_window = giorni osservati per calcolare la pendenza (es. 7gg); slope_sensitivity = fattore di reattività (es. 0.002).",
-        small_style
-    ))
-    story.append(Spacer(1, 15))
-
-    # Sezione L0 — Marcia 2
-    story.append(Paragraph(
-        "<b>═══ MARCIA 2 — L0 DEEP RECOVERY (RECUPERI DAI MINIMI) ═══</b>",
-        heading_style
-    ))
-    story.append(Paragraph(
-        "<b>Logica di Entrata (4 Condizioni Tutte Obbligatorie):</b><br/>"
-        "1. <b>Drawdown significativo</b>: almeno X% sotto il picco storico (es. 6.5% equity, 25% crypto)<br/>"
-        "2. <b>Ipervenduto moderato</b>: RSI < X (es. 45 equity, 38 crypto — non panico puro, momentum esausto)<br/>"
-        "3. <b>Divergenza rialzista</b>: prezzo fa minimo più basso ma RSI fa minimo più alto (conferma che pressione di vendita sta esaurendo)<br/>"
-        "4. <b>Segnale di ripresa</b>: RSI rimbalza > 32 OPPURE micro-breakout ≥ 0.3% su 5 giorni (conferma il recupero inizia)<br/>"
-        "<br/>"
-        "<b>Pragmatismo Calibrato:</b><br/>"
-        "I parametri sono stati settati per catturare le correzioni normali (6-10% su equity, 25% su crypto), "
-        "non solo crash catastrofici. L0 è disabilitato per leva (troppo rischioso) e monetario (nessuna logic recovery). "
-        "Consente di trovare vere opportunità di rimbalzo senza aspettare il panico totale.",
         small_style
     ))
     story.append(Spacer(1, 15))
@@ -214,25 +186,6 @@ def generate_parameters_pdf(output_path='data/ETF_Monitor_Parametri_Riferimento.
         ema_dist = params.get('ema_dist_max')
         if ema_dist is not None:
             table_data.append(['Dist EMA20 Max', f'{ema_dist:.1f}%'])  # Già percentuale nel YAML
-
-        # Parametri L0 Entry — STEP 3 v3.0 Pragmatico
-        l0_entry = params.get('l0_entry', {})
-        if l0_entry:
-            l0_enabled = l0_entry.get('enabled', False)
-            status = "✓ Abilitato" if l0_enabled else "✗ Disabilitato"
-            table_data.append(['L0 Stato', status])
-
-            l0_dd = l0_entry.get('dd_threshold')
-            if l0_dd is not None:
-                table_data.append(['L0 Drawdown (dd_threshold)', f'{l0_dd*100:.1f}%'])
-
-            l0_rsi = l0_entry.get('rsi_max')
-            if l0_rsi is not None:
-                table_data.append(['L0 RSI Max', f'{l0_rsi}'])
-
-            l0_recovery = l0_entry.get('recovery_min_pct')
-            if l0_recovery is not None:
-                table_data.append(['L0 Recovery Min', f'{l0_recovery*100:.1f}%'])
 
         # Stop Loss
         sl_initial = params.get('sl_initial_pct')
