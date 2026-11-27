@@ -259,7 +259,7 @@ def generate_complete_pdf(output_path='data/ETF_Monitor_Documentazione_Completa.
     story.append(levels_table)
     story.append(Spacer(1, 15))
 
-    story.append(Paragraph("<b>L1 — Come Si Entra (Gerarchia 2+2):</b>", subsection_style))
+    story.append(Paragraph("<b>AZIONARIO — Come Si Entra (Gerarchia 2+2):</b>", subsection_style))
     story.append(Paragraph(
         "<b>GATE STRUTTURALE (obbligatorio):</b><br/>"
         "• A: Prezzo > EMA20<br/>"

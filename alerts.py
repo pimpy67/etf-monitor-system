@@ -68,7 +68,7 @@ class AlertSystem:
         today = datetime.now().strftime('%d/%m/%Y')
         n1 = len(new_l1)
         parts = []
-        if n1: parts.append(f'{n1} nuovo{"i" if n1 > 1 else ""} in L1')
+        if n1: parts.append(f'{n1} nuovo{"i" if n1 > 1 else ""} in AZIONARIO')
         subject = f'🟢 {" · ".join(parts)} — {today}'
 
         # ── Sezione L1 ────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ class AlertSystem:
             )
 
         l1_section = (
-            f'<h2 style="color:#00B050;margin:0 0 12px">🟢 Nuovi in L1 — {n1} ETF</h2>'
+            f'<h2 style="color:#00B050;margin:0 0 12px">🟢 Nuovi in AZIONARIO — {n1} ETF</h2>'
             f'<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px">'
             f'<thead><tr style="background:#00B050;color:white">'
             f'<th style="padding:8px;border:1px solid #ddd;text-align:left">ETF</th>'

@@ -1203,7 +1203,7 @@ function renderFavoritesTable(favs) {
   // Ordine progressivo: più condizioni soddisfatte in cima, meno condizioni in fondo
   const sorted = favs.slice().sort((a, b) => (b.buy_count ?? -1) - (a.buy_count ?? -1));
 
-  const LEVEL_LABEL = {0:'L0', 1:'L1', 2:'L2', 3:'L3'};
+  const LEVEL_LABEL = {1:'AZIONARIO', 3:'FUORI'};
   const rows = sorted.map(f => {
     const lvlBadge = f.level != null ? `<span class="lv-badge lv${f.level}">${LEVEL_LABEL[f.level]}</span>` : '<span style="color:#555">—</span>';
     const bc = f.buy_count != null ? `${f.buy_count}/7` : '—';
@@ -1632,7 +1632,7 @@ function renderParamRef() {
     <div class="param-ref-body" id="paramRefBody" style="max-height:85vh;overflow-y:auto;">
 
       <!-- SCHEMA GENERALE L1 -->
-      <div class="param-section-title">📋 Schema Generale: L1 "Trend Sicuro" — 7 Condizioni TUTTE Obbligatorie</div>
+      <div class="param-section-title">📋 Schema Generale: AZIONARIO — 7 Condizioni TUTTE Obbligatorie</div>
       <div style="font-size:0.78em;color:#58a6ff;margin-bottom:10px;padding:8px;background:rgba(88,166,255,0.08);border-radius:4px;border-left:3px solid #58a6ff;">
         <strong style="color:#58a6ff;">✓ TUTTE le 7 condizioni sono OBBLIGATORIE</strong> per l'ingresso L1 — Se una è FALSE → INGRESSO BLOCCATO<br>
         <span style="color:#aaa;font-size:0.9em;">Refactor v2.0: 15 famiglie parametriche (inclusa inflation_linked e monetario)</span>
@@ -1666,7 +1666,7 @@ function renderParamRef() {
       </div>
 
       <!-- REGOLE USCITA L1 -->
-      <div class="param-section-title" style="margin-top:20px;">🚪 L1 — Regole di Uscita (Priorità dall'Alto)</div>
+      <div class="param-section-title" style="margin-top:20px;">🚪 AZIONARIO — Regole di Uscita (Priorità dall'Alto)</div>
       <div class="exit-grid">
         <div class="exit-item exit-l1"><span class="exit-label">F.</span> <strong style="color:#f85149;">Kill Switch</strong>: Calo giornaliero ≤ −3% → <strong>uscita totale immediata</strong></div>
         <div class="exit-item exit-l1"><span class="exit-label">A.</span> <strong style="color:#f85149;">Stop Loss</strong>: Prezzo &lt; EMA20 da ≥ <strong>3 giorni consecutivi</strong> → uscita totale (equity/commodity solo)</div>
@@ -1687,13 +1687,13 @@ function renderParamRef() {
       </div>
 
       <!-- SOGLIA L1 FLESSIBILE (OPZIONE 2 v2.0) -->
-      <div class="param-section-title" style="margin-top:20px;border-left:3px solid #3fb950;">✨ L1 — Soglia Flessibile (Opzione 2 v2.0)</div>
+      <div class="param-section-title" style="margin-top:20px;border-left:3px solid #3fb950;">✨ AZIONARIO — Soglia Flessibile (Opzione 2 v2.0)</div>
       <div style="font-size:0.8em;color:#8b949e;margin:8px 0;padding:8px;background:rgba(63,185,80,0.12);border-radius:4px;border-left:3px solid #3fb950;">
         <strong style="color:#3fb950;">Metodo:</strong> Score finale = condizioni base − penalità regime (attualmente zero)<br><br>
         <strong>Buy Count Base:</strong> 0-6 condizioni L1 (allineamento, persistenza, RSI, distanza EMA20, ADX, MACD)<br>
         <strong style="color:#3fb950;">Min Buy Count Richiesto:</strong> <strong>4 su 6</strong> (soglia elastica, pragmatica)<br>
         <strong>Penalità Regime:</strong> <strong>0 punti</strong> (regime informativo per dashboard, non penalizza L1)<br><br>
-        <strong style="color:#3fb950;">Assegnazione L1:</strong> Se buy_count_finale ≥ 4 → L1 ("Trend Sicuro")<br>
+        <strong style="color:#3fb950;">Assegnazione AZIONARIO:</strong> Se buy_count_finale ≥ 4 → AZIONARIO<br>
       </div>
 
       <!-- REGIME 3-STATI (INFORMATIVO) -->
@@ -2525,7 +2525,7 @@ function renderL1CondPanel(e) {
       ['macd_ok',         `MACD momentum${macdNote}`],
       ['space_residuo_ok', `Spazio residuo minimo${spaceNote}`],
     ];
-    return `<div class="cond-title">Condizioni L1 Trend Sicuro (${e.buy_count||0}/7)</div>
+    return `<div class="cond-title">Condizioni AZIONARIO (${e.buy_count||0}/7)</div>
       <div class="cond-grid">${condMap.map(([k,label]) => {
         const ok = cond[k], dc = ok===true?'ok':ok===false?'no':'na';
         return `<div class="cond-item"><div class="cond-dot ${dc}"></div><span>${label}</span></div>`;
@@ -2661,7 +2661,7 @@ function renderL1CondPanel(e) {
   const scoreColor = passed === 7 ? '#3fb950' : passed >= 5 ? '#d29922' : '#f85149';
 
   let html = `<div class="l1-cond-panel">
-    <div class="l1-cond-title">Condizioni L1 Trend Sicuro
+    <div class="l1-cond-title">Condizioni AZIONARIO
       <span class="l1-cond-score" style="color:${scoreColor}">${passed}/7</span>
     </div>`;
   rows.forEach(r => {
@@ -2977,7 +2977,7 @@ function renderPortfolioSL(positions) {
 
   let html = `
     <div style="font-weight: 600; font-size: 16px; margin-bottom: 15px; color: #58a6ff;">
-      🛡️ Stop Loss Portafoglio L1 (${positions.length} posizioni)
+      🛡️ Stop Loss Portafoglio AZIONARIO (${positions.length} posizioni)
     </div>
     <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
       <thead>

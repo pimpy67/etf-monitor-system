@@ -544,7 +544,7 @@ class ETFMonitor:
                 # Segnale testuale
                 if suggested == 1:
                     conds = a.get('buy_count', 0)
-                    signal_txt = f'L1 BUY ({conds}/6)'
+                    signal_txt = f'AZIONARIO BUY ({conds}/6)'
                     color = '00B050'
                 elif suggested == 2:
                     signal_txt = 'L2 WATCH'
