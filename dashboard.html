@@ -888,6 +888,13 @@ function renderDashboard() {
   // Portfolio — subito sotto L0/L1 (richiesta utente 2026-08-25)
   sections.push(renderPortfolioSection());
 
+  // FUORI (ex L3 Universo): lista collassata a tendina, chiusa di default.
+  // Ripristinata: senza di essa la dashboard non mostra nessun ETF quando AZIONARIO è vuoto.
+  {
+    const fuoriList = (levels['3'] || levels[3] || []).filter(applyFilters);
+    sections.push(renderLevelSection(3, 'FUORI — Universo', 'level-3', fuoriList));
+  }
+
   // Preferiti + Radar Anticipato + Radar Rimbalzo EMA20 + Momentum Settori + param ref
   sections.push(renderFavoritesSection());
   sections.push(renderApproachRadarSection());
