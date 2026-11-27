@@ -558,6 +558,26 @@ def get_monitor_log():
 
 
 
+# Cache in memoria del dashboard_data.json (letta da /api/favorites).
+# Prima questa cache non era mai definita: _dashboard_cache e _load_dashboard_cache
+# mancavano, quindi la route di reload sollevava NameError dopo ogni run del monitor.
+_dashboard_cache = {}
+
+
+def _load_dashboard_cache():
+    """Ricarica data/dashboard_data.json nella cache in memoria. Non solleva eccezioni."""
+    global _dashboard_cache
+    try:
+        with open('data/dashboard_data.json', 'r') as f:
+            _dashboard_cache = json.load(f)
+    except Exception as e:
+        print(f"Dashboard cache: lettura fallita: {e}")
+        _dashboard_cache = {}
+
+
+_load_dashboard_cache()
+
+
 @app.route('/api/reload-dashboard-cache', methods=['POST'])
 def reload_dashboard_cache():
     """Ricarica dashboard_data.json in cache (chiamato da monitor.py dopo salvataggio)."""
