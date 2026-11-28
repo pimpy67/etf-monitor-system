@@ -621,13 +621,7 @@ let recentExitsMap = {};  // isin → {exit_date, days_ago}
 let portfolioSectionOpen = true;   // aperto di default (richiesta utente 2026-08-25)
 let favoriteIsins = new Set();     // isin ticker seguiti manualmente ("Preferiti")
 let favoritesSectionOpen = true;   // aperto di default
-let approachRadarOpen = true;      // aperto di default
-let bounceRadarOpen = true;        // aperto di default
 let sectorMomentumOpen = true;     // aperto di default
-let taxoDim = 'settori';           // 'settori' | 'geografie'
-let taxoSort = 'momentum_score';   // colonna di ordinamento
-let taxoSortDir = -1;              // -1 desc, 1 asc
-let taxoExpanded = new Set();      // gruppi espansi (mostra ETF)
 let level3Open = false;            // L3 (Universo) chiuso di default, si apre a tendina
 let historyCache = {};
 let pfEditMode = false;      // true = modifica, false = aggiunta
@@ -821,8 +815,6 @@ function renderDashboard() {
   // Salva lo stato del portfolio/preferiti/radar prima di ri-renderizzare
   const wasPortfolioOpen = portfolioSectionOpen;
   const wasFavoritesOpen = favoritesSectionOpen;
-  const wasApproachRadarOpen = approachRadarOpen;
-  const wasBounceRadarOpen = bounceRadarOpen;
 
   const s = allData.summary || {};
   document.getElementById('totCount').textContent = s.total_etfs || 0;
@@ -895,11 +887,9 @@ function renderDashboard() {
     sections.push(renderLevelSection(3, 'FUORI — Universo', 'level-3', fuoriList));
   }
 
-  // Preferiti + Radar Anticipato + Radar Rimbalzo EMA20 + Momentum Settori + param ref
+  // Preferiti + Sentiment (settori/geografia) + legenda parametri
   sections.push(renderFavoritesSection());
-  sections.push(renderApproachRadarSection());
-  sections.push(renderBounceRadarSection());
-  sections.push(renderSectorMomentumSection());
+  sections.push(renderSentimentPanel());
   sections.push(renderParamRef());
 
   document.getElementById('mainContent').innerHTML = sections.join('');
@@ -912,14 +902,6 @@ function renderDashboard() {
   if (wasFavoritesOpen) {
     favoritesSectionOpen = false; // Reset per il toggle
     toggleFavoritesSection();
-  }
-  if (wasApproachRadarOpen) {
-    approachRadarOpen = false; // Reset per il toggle
-    toggleApproachRadarSection();
-  }
-  if (wasBounceRadarOpen) {
-    bounceRadarOpen = false; // Reset per il toggle
-    toggleBounceRadarSection();
   }
 
 }
@@ -1256,21 +1238,6 @@ function renderFavoritesTable(favs) {
   </table>`;
 }
 
-// Re-render locale delle tabelle Radar dopo un toggle preferiti — riusa le righe
-// gia' scaricate (lastApproachRadarRows/lastBounceRadarRows) invece di rifare il
-// fetch (che ricalcola le regressioni per ogni ETF, costoso e causerebbe un
-// flicker inutile solo per aggiornare una stellina).
-function refreshRadarFavoriteButtons() {
-  const approachEl = document.getElementById('approachRadarContent');
-  if (approachEl && lastApproachRadarRows.length) {
-    approachEl.innerHTML = renderApproachRadarTable(lastApproachRadarRows);
-  }
-  const bounceEl = document.getElementById('bounceRadarContent');
-  if (bounceEl && lastBounceRadarRows.length) {
-    bounceEl.innerHTML = renderBounceRadarTable(lastBounceRadarRows);
-  }
-}
-
 async function toggleFavorite(isin) {
   if (!isin) return;
   if (favoriteIsins.has(isin)) {
@@ -1284,7 +1251,6 @@ async function toggleFavorite(isin) {
       });
       favoriteIsins.add(isin);
       renderDashboard();
-      refreshRadarFavoriteButtons();
       loadFavorites();
     } catch(e) { console.error('Add favorite error', e); }
   }
@@ -1295,345 +1261,68 @@ async function removeFavorite(isin) {
     await fetch('/api/favorites/' + encodeURIComponent(isin), {method: 'DELETE'});
     favoriteIsins.delete(isin);
     renderDashboard();
-    refreshRadarFavoriteButtons();
     loadFavorites();
   } catch(e) { console.error('Remove favorite error', e); }
 }
 
-// ── Radar Anticipato (2026-08-25) ────────────────────────────────────────
-// ETF ancora sotto EMA20 ma la cui distanza dall'EMA20, MACD histogram e ADX
-// stanno migliorando in modo statisticamente consistente (regressione lineare
-// + R² minimo su una finestra mobile, non solo il confronto ieri-vs-oggi) —
-// idea utente 2026-08-25. Puramente informativo, calcolato on-demand da
-// /api/approach-radar: non e' un segnale del sistema, non tocca L0/L1/L2/L3.
-function renderApproachRadarSection() {
-  return `
-  <div class="portfolio-section" id="approachRadarSection">
-    <div class="portfolio-header" onclick="event.stopPropagation();toggleApproachRadarSection()">
-      <h3>&#127919; Radar Anticipato — In Avvicinamento</h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="approachRadarCount" style="font-size:0.78em;color:#555">— ETF</span>
-        <span id="approachRadarToggle" style="color:#555;font-size:0.75em">&#9660;</span>
-      </div>
-    </div>
-    <div class="portfolio-body" id="approachRadarBody" style="display:none;">
-      <p style="margin:0 0 12px;font-size:0.88em;color:#aaa;">ETF ancora sotto la EMA20 (non ancora L1/L2 per allineamento) ma con distanza dalla EMA20, MACD e ADX in miglioramento consistente negli ultimi giorni (regressione lineare, non il solo confronto con ieri). Non è un segnale d'ingresso del sistema — solo un radar per anticipare chi si sta avvicinando.</p>
-      <div id="approachRadarContent"></div>
-    </div>
-  </div>`;
-}
-
-function toggleApproachRadarSection() {
-  approachRadarOpen = !approachRadarOpen;
-  const body = document.getElementById('approachRadarBody');
-  const tog  = document.getElementById('approachRadarToggle');
-  if (body) body.style.display = approachRadarOpen ? 'block' : 'none';
-  if (tog)  tog.innerHTML = approachRadarOpen ? '&#9650;' : '&#9660;';
-  if (approachRadarOpen) loadApproachRadar();
-}
-
-let lastApproachRadarRows = [];
-
-async function loadApproachRadar() {
-  try {
-    const res  = await fetch('/api/approach-radar');
-    const data = await res.json();
-    const rows = data.results || [];
-    lastApproachRadarRows = rows;
-    const countEl = document.getElementById('approachRadarCount');
-    if (countEl) countEl.textContent = rows.length + ' ETF';
-    const contentEl = document.getElementById('approachRadarContent');
-    if (contentEl) contentEl.innerHTML = renderApproachRadarTable(rows);
-  } catch(e) { console.error('Approach radar load error', e); }
-}
-
-function renderApproachRadarTable(rows) {
-  if (!rows.length) return `<p style="text-align:center;padding:16px;color:#8b949e;font-size:0.95em">Nessun ETF in avvicinamento consistente al momento.</p>`;
-
-  // Ordine progressivo: più condizioni soddisfatte in cima, meno condizioni in fondo
-  const sorted = rows.slice().sort((a, b) => (b.buy_count ?? -1) - (a.buy_count ?? -1));
-
-  const trs = sorted.map(r => {
-    const tickerEsc = (r.ticker || '').replace(/'/g, "\\'");
-    const regime = r.regime === 'BULL' ? '<span class="regime-bull">▲ Bull</span>'
-                 : r.regime === 'BEAR' ? '<span class="regime-bear">▼ Bear</span>'
-                 : r.regime === 'LATERALE' ? '<span class="regime-lat">▬ Laterale</span>' : '—';
-    const medal = r.quality_rank === 1 ? '🥇 ' : r.quality_rank === 2 ? '🥈 ' : r.quality_rank === 3 ? '🥉 ' : '';
-    const rowBg = r.quality_rank ? 'background:rgba(255,215,0,0.06);' : '';
-    const inFav = favoriteIsins.has(r.isin);
-    const favBtn = r.isin ? `<button onclick="event.stopPropagation();toggleFavorite('${r.isin}')" title="${inFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" style="background:none;border:none;cursor:pointer;font-size:1.25em;line-height:1;padding:0 4px 0 0;color:${inFav?'#FFC000':'#8b949e'};flex-shrink:0;text-shadow:${inFav?'0 0 6px rgba(255,192,0,0.5)':'none'};vertical-align:middle;">${inFav?'&#9733;':'&#9734;'}</button>` : '';
-    return `<tr style="cursor:pointer;${rowBg}" onclick="openETFDetail('${tickerEsc}','${r.isin}')">
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08)">
-        ${favBtn}<strong style="font-size:1.05em;">${medal}${r.nome || r.ticker}</strong><br>
-        <span style="font-size:0.88em;color:#8b949e;font-family:monospace;letter-spacing:0.02em;padding-left:${favBtn?'26px':'0'};">${r.ticker || ''} · ${r.isin || ''}</span>
-      </td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.buy_count != null ? r.buy_count + '/7' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.dist_ema20_pct != null ? fmtNum(r.dist_ema20_pct, 2) + '%' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.adx != null ? fmtNum(r.adx, 1) : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.rvol != null ? fmtNum(r.rvol, 2) + 'x' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.macd_histogram != null ? fmtNum(r.macd_histogram, 4) : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${getPortfolioButton(r.isin)}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${regime}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-weight:700;">${r.score}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-weight:700;">${r.quality_score != null ? r.quality_score : '—'}</td>
-    </tr>`;
-  }).join('');
-
-  return `<table style="width:100%;border-collapse:collapse;font-size:0.95em">
-    <thead><tr style="color:#aaa;text-align:left;text-transform:uppercase;letter-spacing:0.03em;font-size:0.78em;">
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15)">ETF</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Cond.</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Dist EMA20</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">ADX</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">RVOL</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">MACD Hist</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Regime</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Score</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center" title="ADX+RVOL, 0-100. Solo priorita' di visualizzazione, non backtestato come predittore.">Qualità</th>
-    </tr></thead>
-    <tbody>${trs}</tbody>
-  </table>
-  <p style="margin:8px 0 0;font-size:0.78em;color:#8b949e;">🥇🥈🥉 = top 3 per qualità tecnica (ADX+RVOL) tra i segnali di oggi — solo priorità di lettura quando scattano tanti segnali insieme, non un filtro d'ingresso.</p>`;
-}
-
-// ── Radar Rimbalzo EMA20 (2026-08-25) ─────────────────────────────────────
-// ETF gia' sopra la EMA20 che ritracciano verso di essa ma, prima di
-// romperla, invertono la pendenza e tornano a salire — test riuscito del
-// supporto durante un pullback in trend. Complementare al Radar Anticipato
-// (quello guarda chi non ha ancora superato la EMA20). Calcolato on-demand
-// da /api/bounce-radar, non tocca L0/L1/L2/L3.
-function renderBounceRadarSection() {
-  return `
-  <div class="portfolio-section" id="bounceRadarSection">
-    <div class="portfolio-header" onclick="event.stopPropagation();toggleBounceRadarSection()">
-      <h3>&#128260; Radar Rimbalzo — Test EMA20</h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="bounceRadarCount" style="font-size:0.78em;color:#555">— ETF</span>
-        <span id="bounceRadarToggle" style="color:#555;font-size:0.75em">&#9660;</span>
-      </div>
-    </div>
-    <div class="portfolio-body" id="bounceRadarBody" style="display:none;">
-      <p style="margin:0 0 12px;font-size:0.88em;color:#aaa;">ETF già sopra la EMA20 che stanno ritracciando verso di essa ma, prima di romperla, invertono la pendenza e tornano a salire (minimo locale confermato su più giorni, non un rimbalzo di un solo giorno). È il test riuscito del supporto durante un pullback — non è un segnale d'ingresso del sistema, solo un radar.</p>
-      <div id="bounceRadarContent"></div>
-    </div>
-  </div>`;
-}
-
-function toggleBounceRadarSection() {
-  bounceRadarOpen = !bounceRadarOpen;
-  const body = document.getElementById('bounceRadarBody');
-  const tog  = document.getElementById('bounceRadarToggle');
-  if (body) body.style.display = bounceRadarOpen ? 'block' : 'none';
-  if (tog)  tog.innerHTML = bounceRadarOpen ? '&#9650;' : '&#9660;';
-  if (bounceRadarOpen) loadBounceRadar();
-}
-
-let lastBounceRadarRows = [];
-
-async function loadBounceRadar() {
-  try {
-    const res  = await fetch('/api/bounce-radar');
-    const data = await res.json();
-    const rows = data.results || [];
-    lastBounceRadarRows = rows;
-    const countEl = document.getElementById('bounceRadarCount');
-    if (countEl) countEl.textContent = rows.length + ' ETF';
-    const contentEl = document.getElementById('bounceRadarContent');
-    if (contentEl) contentEl.innerHTML = renderBounceRadarTable(rows);
-  } catch(e) { console.error('Bounce radar load error', e); }
-}
-
-function renderBounceRadarTable(rows) {
-  if (!rows.length) return `<p style="text-align:center;padding:16px;color:#8b949e;font-size:0.95em">Nessun ETF in rimbalzo su EMA20 al momento.</p>`;
-
-  // Ordine progressivo: più condizioni soddisfatte in cima, meno condizioni in fondo
-  const sorted = rows.slice().sort((a, b) => (b.buy_count ?? -1) - (a.buy_count ?? -1));
-
-  const trs = sorted.map(r => {
-    const tickerEsc = (r.ticker || '').replace(/'/g, "\\'");
-    const regime = r.regime === 'BULL' ? '<span class="regime-bull">▲ Bull</span>'
-                 : r.regime === 'BEAR' ? '<span class="regime-bear">▼ Bear</span>'
-                 : r.regime === 'LATERALE' ? '<span class="regime-lat">▬ Laterale</span>' : '—';
-    const medal = r.quality_rank === 1 ? '🥇 ' : r.quality_rank === 2 ? '🥈 ' : r.quality_rank === 3 ? '🥉 ' : '';
-    const rowBg = r.quality_rank ? 'background:rgba(255,215,0,0.06);' : '';
-    const inFav = favoriteIsins.has(r.isin);
-    const favBtn = r.isin ? `<button onclick="event.stopPropagation();toggleFavorite('${r.isin}')" title="${inFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" style="background:none;border:none;cursor:pointer;font-size:1.25em;line-height:1;padding:0 4px 0 0;color:${inFav?'#FFC000':'#8b949e'};flex-shrink:0;text-shadow:${inFav?'0 0 6px rgba(255,192,0,0.5)':'none'};vertical-align:middle;">${inFav?'&#9733;':'&#9734;'}</button>` : '';
-    return `<tr style="cursor:pointer;${rowBg}" onclick="openETFDetail('${tickerEsc}','${r.isin}')">
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08)">
-        ${favBtn}<strong style="font-size:1.05em;">${medal}${r.nome || r.ticker}</strong><br>
-        <span style="font-size:0.88em;color:#8b949e;font-family:monospace;letter-spacing:0.02em;padding-left:${favBtn?'26px':'0'};">${r.ticker || ''} · ${r.isin || ''}</span>
-      </td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.buy_count != null ? r.buy_count + '/7' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.dist_ema20_pct != null ? fmtNum(r.dist_ema20_pct, 2) + '%' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.dist_min_pct != null ? fmtNum(r.dist_min_pct, 2) + '%' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.days_since_min != null ? r.days_since_min + 'gg' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.adx != null ? fmtNum(r.adx, 1) : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${r.rvol != null ? fmtNum(r.rvol, 2) + 'x' : '—'}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${getPortfolioButton(r.isin)}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${regime}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-weight:700;">${r.score}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-weight:700;">${r.quality_score != null ? r.quality_score : '—'}</td>
-    </tr>`;
-  }).join('');
-
-  return `<table style="width:100%;border-collapse:collapse;font-size:0.95em">
-    <thead><tr style="color:#aaa;text-align:left;text-transform:uppercase;letter-spacing:0.03em;font-size:0.78em;">
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15)">ETF</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Cond.</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Dist EMA20</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Dist Minima</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Rimbalzo Da</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">ADX</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">RVOL</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Regime</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Score</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center" title="ADX+RVOL, 0-100. Solo priorita' di visualizzazione, non backtestato come predittore.">Qualità</th>
-    </tr></thead>
-    <tbody>${trs}</tbody>
-  </table>
-  <p style="margin:8px 0 0;font-size:0.78em;color:#8b949e;">🥇🥈🥉 = top 3 per qualità tecnica (ADX+RVOL) tra i segnali di oggi — solo priorità di lettura quando scattano tanti segnali insieme, non un filtro d'ingresso.</p>`;
-}
-
-// ── Momentum Settori / Geografie ───────────────────────────────────────────
-function renderSectorMomentumSection() {
-  const tm = (allData && allData.taxonomy_momentum) || {};
-  const rows = tm[taxoDim] || [];
-  return `
-  <div class="portfolio-section" id="sectorMomentumSection">
-    <div class="portfolio-header">
-      <h3>&#128202; Momentum Settori</h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span style="font-size:0.78em;color:#555">${(tm.settori||[]).length} settori · ${(tm.geografie||[]).length} aree</span>
-      </div>
-    </div>
-    <div class="portfolio-body" id="sectorMomentumBody" style="display:block;">
-      <p style="margin:0 0 10px;font-size:0.85em;color:#aaa;">
-        Aggregato degli ETF monitorati per <b>Settore</b> o <b>Geografia</b>.
-        <b>Score</b> = media dei percentile-rank del gruppo su %1M, %1W e ampiezza (quota di ETF sopra la EMA20), scala 0-100.
-        Puramente informativo — non è un segnale d'ingresso del sistema. Clic sulle intestazioni per riordinare.
-      </p>
-      <div style="display:flex;gap:6px;margin-bottom:10px;">
-        <button class="cat-btn ${taxoDim==='settori'?'active':''}" onclick="setTaxoDim('settori')">Settori</button>
-        <button class="cat-btn ${taxoDim==='geografie'?'active':''}" onclick="setTaxoDim('geografie')">Geografie</button>
-      </div>
-      <div style="overflow-x:auto;">${renderTaxoTable(rows)}</div>
-    </div>
-  </div>`;
-}
-
-function renderTaxoTable(rows) {
-  if (!rows.length) return `<p style="text-align:center;padding:16px;color:#8b949e">Dati momentum non ancora disponibili (attendi il prossimo giro del monitor).</p>`;
-  const dir = taxoSortDir;
-  const sorted = [...rows].sort((a,b) => {
-    const va = a[taxoSort], vb = b[taxoSort];
-    if (va == null) return 1; if (vb == null) return -1;
-    return (va - vb) * dir;
-  });
-  const nMax = sorted.length;
-  const cols = [
-    ['nome','Gruppo','left'], ['n','N','center'],
-    ['momentum_score','Score','center'], ['med_1m','%1M','right'],
-    ['med_1w','%1W','right'], ['med_1d','%1G','right'],
-    ['med_rsi','RSI','center'], ['med_adx','ADX','center'],
-    ['breadth_ema20','>EMA20','center'], ['pct_l1l2','L1+L2','center'],
-    ['med_drawdown','DD picco','right'],
-  ];
-  const arrow = c => taxoSort===c ? (dir<0?' ▾':' ▴') : '';
-  const th = cols.map(([k,lab,al]) =>
-    `<th onclick="setTaxoSort('${k}')" style="padding:7px 9px;text-align:${al};cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.15);white-space:nowrap;font-size:0.82em">${lab}${arrow(k)}</th>`
-  ).join('');
-  const fmtPct = v => v==null ? '–' : `<span style="color:${v>0?'#3fb950':(v<0?'#f85149':'#8b949e')}">${v>0?'+':''}${v.toFixed(1)}%</span>`;
-  const scoreCol = v => v==null ? '#8b949e' : `hsl(${Math.round(v*1.2)},60%,55%)`;
-  const esc = s => (s||'').replace(/'/g,"\\'");
-  const trs = sorted.map((r,i) => {
-    const medal = taxoSort==='momentum_score' && dir<0 ? (i===0?'🥇 ':i===1?'🥈 ':i===2?'🥉 ':'') : '';
-    const exp = taxoExpanded.has(r.nome);
-    const main = `<tr onclick="toggleTaxoRow('${esc(r.nome)}')" style="border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer;${exp?'background:rgba(88,166,255,0.08)':''}">
-      <td style="padding:6px 9px;font-weight:600"><span style="color:#58a6ff;font-size:0.85em">${exp?'▾':'▸'}</span> ${medal}${r.nome}</td>
-      <td style="padding:6px 9px;text-align:center;color:#8b949e">${r.n}</td>
-      <td style="padding:6px 9px;text-align:center;font-weight:700;color:${scoreCol(r.momentum_score)}">${r.momentum_score==null?'–':r.momentum_score.toFixed(0)}</td>
-      <td style="padding:6px 9px;text-align:right">${fmtPct(r.med_1m)}</td>
-      <td style="padding:6px 9px;text-align:right">${fmtPct(r.med_1w)}</td>
-      <td style="padding:6px 9px;text-align:right">${fmtPct(r.med_1d)}</td>
-      <td style="padding:6px 9px;text-align:center;color:#c9d1d9">${r.med_rsi==null?'–':r.med_rsi.toFixed(0)}</td>
-      <td style="padding:6px 9px;text-align:center;color:#c9d1d9">${r.med_adx==null?'–':r.med_adx.toFixed(0)}</td>
-      <td style="padding:6px 9px;text-align:center;color:#8b949e">${r.breadth_ema20.toFixed(0)}%</td>
-      <td style="padding:6px 9px;text-align:center;color:#8b949e">${r.pct_l1l2.toFixed(0)}%</td>
-      <td style="padding:6px 9px;text-align:right">${fmtPct(r.med_drawdown)}</td>
-    </tr>`;
-    const detail = exp ? `<tr><td colspan="${cols.length}" style="padding:0 0 10px 0;background:rgba(88,166,255,0.04)">${renderTaxoEtfList(r.nome)}</td></tr>` : '';
-    return main + detail;
-  }).join('');
-  return `<table style="width:100%;border-collapse:collapse;font-size:0.88em">
-    <thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table>`;
-}
-
-function taxoEtfsFor(group) {
-  const key = taxoDim === 'settori' ? 'settore' : 'geografia';
-  const match = v => {
-    v = (v||'').trim();
-    if (group === 'Bond & Monetario') return v === '—' || v === '';
-    if (group === 'n/d') return v === '' || v === 'n/d';
-    return v === group;
-  };
-  const out = [];
-  const levels = (allData && allData.levels) || {};
-  for (const [lvl, list] of Object.entries(levels)) {
-    for (const e of (list || [])) {
-      if (match(e[key])) out.push({...e, level: parseInt(lvl)});
-    }
-  }
-  out.sort((a,b) => (b.pct_1m ?? -999) - (a.pct_1m ?? -999));
-  return out;
-}
-
-function renderTaxoEtfList(group) {
-  const ets = taxoEtfsFor(group);
-  if (!ets.length) return `<p style="padding:8px 12px;color:#8b949e;font-size:0.85em">Nessun ETF.</p>`;
-  const fp = v => v==null ? '–' : `<span style="color:${v>0?'#3fb950':(v<0?'#f85149':'#8b949e')}">${v>0?'+':''}${v.toFixed(1)}%</span>`;
-  const lvlBadge = l => ({0:'#f0883e',1:'#3fb950',2:'#d29922',3:'#6e7681'}[l]||'#6e7681');
-  const rows = ets.map(e => {
-    const tk = encodeURIComponent(e.ticker||'');
-    return `<tr style="cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05)" onclick="openETFDetail('${tk}','${e.isin||''}')">
-      <td style="padding:4px 9px 4px 24px"><span style="display:inline-block;width:22px;text-align:center;border-radius:3px;font-size:0.72em;font-weight:700;color:#000;background:${lvlBadge(e.level)}">L${e.level}</span> ${e.nome||e.ticker}</td>
-      <td style="padding:4px 9px;color:#8b949e;font-size:0.85em">${e.ticker||''}</td>
-      <td style="padding:4px 9px;text-align:right">${e.price!=null?e.price.toFixed(2):'–'}</td>
-      <td style="padding:4px 9px;text-align:right">${fp(e.pct_1d)}</td>
-      <td style="padding:4px 9px;text-align:right">${fp(e.pct_1w)}</td>
-      <td style="padding:4px 9px;text-align:right">${fp(e.pct_1m)}</td>
-      <td style="padding:4px 9px;text-align:center;color:#c9d1d9">${e.rsi!=null?e.rsi.toFixed(0):'–'}</td>
-      <td style="padding:4px 9px;text-align:center;color:#8b949e">${e.buy_count!=null?e.buy_count+'/7':''}</td>
-    </tr>`;
-  }).join('');
-  return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.85em;margin:2px 0;min-width:520px">
-    <thead><tr style="color:#6e7681;font-size:0.82em">
-      <th style="padding:3px 9px 3px 24px;text-align:left">ETF (${ets.length})</th><th style="padding:3px 9px;text-align:left">Ticker</th>
-      <th style="padding:3px 9px;text-align:right">Prezzo</th><th style="padding:3px 9px;text-align:right">%1G</th>
-      <th style="padding:3px 9px;text-align:right">%1W</th><th style="padding:3px 9px;text-align:right">%1M</th>
-      <th style="padding:3px 9px;text-align:center">RSI</th><th style="padding:3px 9px;text-align:center">Cond.</th>
-    </tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-function toggleTaxoRow(name) {
-  if (taxoExpanded.has(name)) taxoExpanded.delete(name); else taxoExpanded.add(name);
-  const host = document.getElementById('sectorMomentumSection');
-  if (host) host.outerHTML = renderSectorMomentumSection();
-}
-
-function setTaxoDim(d) {
-  taxoDim = d;
-  const host = document.getElementById('sectorMomentumSection');
-  if (host) host.outerHTML = renderSectorMomentumSection();
-}
-
-function setTaxoSort(col) {
-  if (taxoSort === col) taxoSortDir = -taxoSortDir;
-  else { taxoSort = col; taxoSortDir = (col === 'nome') ? 1 : -1; }
-  const host = document.getElementById('sectorMomentumSection');
-  if (host) host.outerHTML = renderSectorMomentumSection();
-}
 
 // ── Param ref HTML ─────────────────────────────────────────────────────────
+// ── Sentiment per settore e geografia (2026-11-28) ─────────────────────────
+// Azionari: segnale se buy_count >= 6 (6/7 o 7/7). Obbligazionari: segnale se
+// bond_conditions >= 3 (3/4 o 4/4). Gli ETF sotto soglia non compaiono nel sentiment.
+const SENT_EQ_MIN = 6, SENT_BOND_MIN = 3;
+function sentimentPasses(e) {
+  if (String(e.asset_class || '').toLowerCase() === 'bond') return (e.bond_conditions ?? -1) >= SENT_BOND_MIN;
+  return (e.buy_count ?? -1) >= SENT_EQ_MIN;
+}
+function sentimentGroup(list, key) {
+  const g = {};
+  for (const e of list) {
+    const k = (e[key] || 'n/d');
+    g[k] = g[k] || {n:0, pos:0};
+    g[k].n++;
+    if (sentimentPasses(e)) g[k].pos++;
+  }
+  return Object.entries(g).sort((a,b) => b[1].pos/b[1].n - a[1].pos/a[1].n || b[1].n - a[1].n);
+}
+function sentimentTable(rows, title) {
+  if (!rows.length) return '';
+  const body = rows.map(([k, v]) => {
+    const pct = v.n ? Math.round(v.pos / v.n * 100) : 0;
+    return `<tr><td style="padding:4px 8px">${k}</td>
+      <td style="padding:4px 8px;text-align:right">${v.pos}/${v.n}</td>
+      <td style="padding:4px 8px;width:45%"><div style="background:#222;border-radius:4px;height:10px">
+        <div style="background:${pct>=50?'#3fb950':'#d29922'};width:${pct}%;height:10px;border-radius:4px"></div></div></td>
+      <td style="padding:4px 8px;text-align:right">${pct}%</td></tr>`;
+  }).join('');
+  return `<div style="flex:1;min-width:280px"><div style="font-weight:700;margin:6px 0">${title}</div>
+    <table style="width:100%;font-size:0.85em;border-collapse:collapse">${body}</table></div>`;
+}
+function renderSentimentPanel() {
+  const levels = (allData && allData.levels) || {};
+  const all = Object.values(levels).flat();
+  const eq = all.filter(e => String(e.asset_class||'').toLowerCase() !== 'bond');
+  const bd = all.filter(e => String(e.asset_class||'').toLowerCase() === 'bond');
+  return `
+  <div class="portfolio-section" id="sentimentSection">
+    <div class="portfolio-header"><h3>&#128202; Sentiment — settori e geografia</h3>
+      <span style="font-size:0.78em;color:#555">${eq.length} azionari · ${bd.length} obbligazionari</span></div>
+    <div class="portfolio-body" style="display:block;">
+      <p style="margin:0 0 10px;font-size:0.85em;color:#aaa;">Percentuale di ETF per gruppo che superano la soglia.
+        Solo ETF sopra soglia contano come segnale.</p>
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        ${sentimentTable(sentimentGroup(eq,'geografia'),'Azionari · per geografia')}
+        ${sentimentTable(sentimentGroup(eq,'settore'),'Azionari · per settore')}
+        ${sentimentTable(sentimentGroup(bd,'geografia'),'Obbligazionari · per geografia')}
+      </div>
+      <div style="margin-top:14px;font-size:0.8em;color:#888;border-top:1px solid #333;padding-top:8px">
+        <b>Parametri:</b> Azionari: 6/7 o 7/7 condizioni tecniche (EMA20/SMA50, persistenza, RSI, distanza EMA20, ADX, MACD, spazio residuo).
+        Obbligazionari: 3/4 o 4/4 condizioni (prezzo sopra EMA20, persistenza e pendenza, distanza EMA20 ≤ 0,3%, nessun calo giornaliero > 3%).
+      </div>
+    </div>
+  </div>`;
+}
+
 function renderParamRef() {
   return `
   <div class="param-ref">
