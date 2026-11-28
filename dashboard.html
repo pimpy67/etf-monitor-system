@@ -133,6 +133,10 @@ body { font-family:'Segoe UI',sans-serif; background:linear-gradient(135deg,#1a1
 .buy-count.bc2 { color:#ff9966; }
 .buy-count.bc1 { color:#DC3545; }
 .buy-count.bc0 { color:#888; }
+.buy-dot.bond-on { background:#d29922; }
+.buy-count.bond-ok { color:#e3b341; text-shadow:0 0 6px #d29922; }
+.buy-count.bond-no { color:#888; }
+.level-bond .level-header { background:linear-gradient(90deg,#d29922,#e3b341); }
 .cond-dots { font-size:0.8em; margin-left:3px; letter-spacing:1px; }
 
 /* Badge NUOVO */
@@ -767,15 +771,20 @@ function renderDashboard() {
   const sections = [];
 
   // L1
-  const l1list = (levels['1'] || levels[1] || []).filter(applyFilters);
+  const allLvl = Object.values(levels).flat();
+  const l1list = (levels['1'] || levels[1] || []).filter(e => !isBond(e)).filter(applyFilters);
   sections.push(renderLevelSection(1, 'AZIONARIO', 'level-1', l1list));
+
+  // OBBLIGAZIONARI: tutti gli ETF Bond sopra soglia 3/4, in una sezione dedicata (gialla)
+  const bondList = allLvl.filter(isBond).filter(applyFilters);
+  sections.push(renderLevelSection(4, 'OBBLIGAZIONARI', 'level-bond', bondList));
 
   // Portfolio — subito sotto L0/L1 (richiesta utente 2026-08-25)
 
   // FUORI (ex L3 Universo): lista collassata a tendina, chiusa di default.
   // Ripristinata: senza di essa la dashboard non mostra nessun ETF quando AZIONARIO è vuoto.
   {
-    const fuoriList = (levels['3'] || levels[3] || []).filter(applyFilters);
+    const fuoriList = (levels['3'] || levels[3] || []).filter(e => !isBond(e)).filter(applyFilters);
     sections.push(renderLevelSection(3, 'FUORI — Universo', 'level-3', fuoriList));
   }
 
@@ -830,6 +839,8 @@ function clearSearch() {
 // ── Unified level section (L0, L1, L2, L3) ───────────────────────────────
 // Soglie di visualizzazione (decise 2026-09): azionari 6/7 o 7/7, obbligazionari 3/4 o 4/4.
 // Gli ETF sotto soglia vengono nascosti (non in grigio).
+function isBond(e) { return String(e.asset_class || '').toLowerCase() === 'bond'; }
+function scoreOf(e) { return isBond(e) ? (e.bond_conditions ?? 0) : (e.buy_count ?? 0); }
 function passaFiltroSoglie(e) {
   if (String(e.asset_class || '').toLowerCase() === 'bond') return (e.bond_conditions ?? -1) >= 3;
   return (e.buy_count ?? -1) >= 6;
@@ -888,7 +899,7 @@ function renderLevelSection(lvl, label, cls, list) {
             return scoreB - scoreA;
           }
           // L1/L2/L3: ordina per buy_count decrescente (più vicini a L1 in cima)
-          return (b.buy_count || 0) - (a.buy_count || 0);
+          return scoreOf(b) - scoreOf(a);
         }).map(e => renderETFRow(e, lvl)).join('') : `<tr><td colspan="8" class="empty-msg">${emptyMsg}</td></tr>`}
       </tbody>
     </table>
@@ -940,7 +951,8 @@ function renderETFRow(e, lvl) {
   if (e.regime === 'BULL') regimeHtml = `<span class="regime-bull">▲ Bull</span>`;
   else if (e.regime === 'BEAR') regimeHtml = `<span class="regime-bear">▼ Bear</span>`;
   else if (e.regime === 'LATERALE') regimeHtml = `<span class="regime-lat">▬ Laterale</span>`;
-  const bc = e.buy_count || 0;
+  const bond = isBond(e);
+  const bc = bond ? (e.bond_conditions || 0) : (e.buy_count || 0);
   const c  = e.conditions || {};
 
   // Calcola score L0 e colore sfondo
@@ -955,6 +967,10 @@ function renderETFRow(e, lvl) {
     condCell = `<span class="buy-count bc${bc}">${bc}/7</span> <span class="cond-dots">${condDot(c.allineamento_ok,'A','Allineamento')}${condDot(c.persistenza_ok,'P','Persistenza')}${condDot(c.rsi_ok,'R','RSI range')}${condDot(c.distance_ok,'D','Distanza EMA20')}${condDot(c.adx_ok,'X','ADX')}${condDot(c.macd_ok,'M','MACD momentum')}${condDot(c.space_residuo_ok,'S','Spazio residuo')}</span>${partialBadge}`;
   } else if (lvl === 0 && e.drawdown_from_peak != null) {
     condCell = `<span class="dd-pill">-${fmtNum(e.drawdown_from_peak,1)}%</span>`;
+  } else if (bond) {
+    const dots = [0,1,2,3].map(i => `<div class="buy-dot ${i < bc ? 'bond-on' : ''}"></div>`).join('');
+    const cls = bc >= 3 ? 'bond-ok' : 'bond-no';
+    condCell = `<div class="buy-badge"><div class="buy-dots">${dots}</div><span class="buy-count ${cls}" style="font-size:0.78em">${bc}/4</span></div>`;
   } else {
     const dots = [0,1,2,3,4,5,6].map(i => `<div class="buy-dot ${i < bc ? 'on' : ''}"></div>`).join('');
     condCell = `<div class="buy-badge"><div class="buy-dots">${dots}</div><span class="buy-count bc${bc}" style="font-size:0.78em">${bc}/7</span></div>`;
