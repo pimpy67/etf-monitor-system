@@ -964,7 +964,15 @@ function clearSearch() {
 }
 
 // ── Unified level section (L0, L1, L2, L3) ───────────────────────────────
+// Soglie di visualizzazione (decise 2026-09): azionari 6/7 o 7/7, obbligazionari 3/4 o 4/4.
+// Gli ETF sotto soglia vengono nascosti (non in grigio).
+function passaFiltroSoglie(e) {
+  if (String(e.asset_class || '').toLowerCase() === 'bond') return (e.bond_conditions ?? -1) >= 3;
+  return (e.buy_count ?? -1) >= 6;
+}
+
 function renderLevelSection(lvl, label, cls, list) {
+  list = list.filter(passaFiltroSoglie);
   const count = list.length;
   const emptyMsg   = lvl === 1 ? 'Nessun ETF in L1' : 'Nessun ETF';
   // L3 (Universo) è collassato a tendina, chiuso di default — troppi ETF per

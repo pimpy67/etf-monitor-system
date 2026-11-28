@@ -435,6 +435,27 @@ class ETFMonitor:
         except Exception as e:
             add_log(f"    ⚠️  L2 readiness score error: {e}")
 
+        # STEP 16 — Condizioni obbligazionarie (0-4): stesse 4 del modello bond-trend
+        # (prezzo>EMA20, persistenza+pendenza, distanza EMA20 contenuta, no kill switch).
+        # Calcolate solo per gli ETF con Asset Class 'Bond'. Solo informativo per la dashboard.
+        bond_conditions = None
+        try:
+            if str(asset_class or '').strip().lower() == 'bond':
+                close_b = hist['Close'] if 'Close' in hist else hist.iloc[:, 0]
+                ema20_b = analysis.get('ema20_series')
+                if ema20_b is not None and len(close_b) >= 2:
+                    bt = analyzer.suggest_bond_trend_entry(close_b, ema20_b,
+                                                           persistence_days=12, dist_max_pct=0.3)
+                    if bt.get('ema20_slope') is not None:
+                        price_ok = bool(bt.get('price_above_ema20'))
+                        persist_ok = bt.get('days_above_ema20', 0) >= 12 and bt.get('ema20_slope', 0) > 0
+                        dist_ok = 0 <= bt.get('dist_ema20_pct', -1) <= 0.3
+                        no_kill = not bt.get('kill_switch', True)
+                        bond_conditions = int(price_ok) + int(persist_ok) + int(dist_ok) + int(no_kill)
+        except Exception as e:
+            add_log(f"    ⚠️  Bond conditions error: {e}")
+        analysis['bond_conditions'] = bond_conditions
+
         result = {
             'ticker':    ticker,
             'isin':      isin,
@@ -628,6 +649,7 @@ class ETFMonitor:
                 'nome':              r['nome'],
                 'categoria':         category,
                 'asset_class':       r.get('asset_class', ''),
+                'asset_class':       r.get('asset_class', ''),
                 'geografia':         r.get('geografia', ''),
                 'settore':           r.get('settore', ''),
                 'borsa':             r.get('borsa', ''),
@@ -643,6 +665,7 @@ class ETFMonitor:
                 'dist_ema20':        a.get('dist_ema20'),
                 'days_above_ema20':  a.get('days_above_ema20', 0),
                 'buy_count':         a.get('buy_count', 0),
+                'bond_conditions':   a.get('bond_conditions'),
                 'level_reason':      a.get('level_reason', ''),
                 'conditions':        a.get('conditions', {}),
                 'pct_1d':            a.get('pct_change_1d'),
@@ -1056,18 +1079,6 @@ class ETFMonitor:
                     pass
             with open('data/dashboard_data.json', 'w') as f:
                 json.dump(dashboard, f, indent=2)
-
-        # Precalcola i due radar (Anticipato + Rimbalzo) e salvali su file: sono
-        # scansioni pesanti (~200 ETF, query DB + regressione ciascuno) che prima
-        # giravano a OGNI richiesta della dashboard bloccando l'app (incidente
-        # 2026-08-28). Ora l'endpoint legge solo il file. try/except: un errore
-        # qui non deve mai bloccare il ciclo.
-        try:
-            add_log("Precalcolo radar (Anticipato + Rimbalzo)...")
-            from radar_compute import refresh_radar_files
-            refresh_radar_files(dashboard, self.db, add_log=add_log)
-        except Exception as e:
-            add_log(f"⚠️  Errore precalcolo radar: {e}")
 
         # PRIORITÀ 3 — Salva stato L2 smoothing per anti-flickering (prossimo ciclo)
         try:

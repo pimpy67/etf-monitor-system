@@ -1466,6 +1466,101 @@ class PriceDatabase:
         finally:
             conn.close()
 
+    def upsert_account_daily(self, rows: List[Dict]) -> int:
+        """Snapshot giornalieri del conto Directa (liquidità, portafoglio, patrimonio)."""
+        conn = self._get_connection()
+        if not conn:
+            return 0
+        n = 0
+        try:
+            with conn.cursor() as cur:
+                for r in rows:
+                    cur.execute("""
+                        INSERT INTO etf_account_daily (date, liquidita, portafoglio, patrimonio)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (date) DO UPDATE
+                            SET liquidita = EXCLUDED.liquidita,
+                                portafoglio = EXCLUDED.portafoglio,
+                                patrimonio = EXCLUDED.patrimonio,
+                                imported_at = now()
+                    """, (r['date'], r['liquidita'], r['portafoglio'], r['patrimonio']))
+                    n += 1
+                conn.commit()
+        except Exception as e:
+            logging.error(f"Errore upsert_account_daily: {e}")
+            conn.rollback()
+        finally:
+            conn.close()
+        return n
+
+    def upsert_account_flows(self, rows: List[Dict]) -> int:
+        """Movimenti di cassa (versamenti, prelievi, bolli). Idempotente su (data, descrizione, importo)."""
+        conn = self._get_connection()
+        if not conn:
+            return 0
+        n = 0
+        try:
+            with conn.cursor() as cur:
+                for r in rows:
+                    cur.execute("""
+                        INSERT INTO etf_account_flows (flow_date, description, amount, kind)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (flow_date, description, amount) DO NOTHING
+                    """, (r['date'], r['description'], r['amount'], r['kind']))
+                    n += 1
+                conn.commit()
+        except Exception as e:
+            logging.error(f"Errore upsert_account_flows: {e}")
+            conn.rollback()
+        finally:
+            conn.close()
+        return n
+
+    def get_account_daily(self) -> List[Dict]:
+        conn = self._get_connection()
+        if not conn:
+            return []
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT date, liquidita, portafoglio, patrimonio FROM etf_account_daily ORDER BY date")
+                return [dict(date=r[0], liquidita=float(r[1]), portafoglio=float(r[2]), patrimonio=float(r[3]))
+                        for r in cur.fetchall()]
+        except Exception as e:
+            logging.error(f"Errore get_account_daily: {e}")
+            return []
+        finally:
+            conn.close()
+
+    def get_account_flows(self) -> List[Dict]:
+        conn = self._get_connection()
+        if not conn:
+            return []
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT flow_date, description, amount, kind FROM etf_account_flows ORDER BY flow_date")
+                return [dict(date=r[0], description=r[1], amount=float(r[2]), kind=r[3]) for r in cur.fetchall()]
+        except Exception as e:
+            logging.error(f"Errore get_account_flows: {e}")
+            return []
+        finally:
+            conn.close()
+
+    def get_close_since(self, ticker: str, since) -> List[tuple]:
+        """Chiusure di un ticker da una data in poi (usato per il benchmark VWCE)."""
+        conn = self._get_connection()
+        if not conn:
+            return []
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT date, close FROM etf_price_history WHERE ticker = %s AND date >= %s ORDER BY date",
+                            (ticker, since))
+                return [(r[0], float(r[1])) for r in cur.fetchall()]
+        except Exception as e:
+            logging.error(f"Errore get_close_since {ticker}: {e}")
+            return []
+        finally:
+            conn.close()
+
     def get_pac_contributions(self, isin: str = None) -> List[Dict]:
         """Tutti i versamenti PAC, opzionalmente filtrati per ISIN, ordinati per data."""
         conn = self._get_connection()

@@ -1,395 +1,154 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="it">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PAC — ETF Monitor</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        :root {
-            --color-text-primary: #1f2937;
-            --color-text-muted: #6b7280;
-            --color-border: #e5e7eb;
-            --color-hover: #f3f4f6;
-            --color-bg: #ffffff;
-            --color-bg-secondary: #f9fafb;
-            --color-safe: #10b981;
-            --color-warning: #f59e0b;
-            --color-danger: #ef4444;
-            --color-neutral: #9ca3af;
-            --color-primary: #3b82f6;
-            --color-primary-hover: #1d4ed8;
-            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --color-text-primary: #f9fafb;
-                --color-text-muted: #d1d5db;
-                --color-border: #374151;
-                --color-hover: #1f2937;
-                --color-bg: #111827;
-                --color-bg-secondary: #1f2937;
-                --color-safe: #34d399;
-                --color-warning: #fbbf24;
-                --color-danger: #f87171;
-                --color-neutral: #9ca3af;
-                --color-primary: #3b82f6;
-                --color-primary-hover: #1d4ed8;
-                --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-                --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-            }
-        }
-
-        html {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-            color-scheme: light dark;
-        }
-        body {
-            background-color: var(--color-bg);
-            color: var(--color-text-primary);
-            line-height: 1.6;
-        }
-        .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
-
-        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
-        .header-title { font-size: 24px; font-weight: 700; }
-        .back-link { color: var(--color-primary); text-decoration: none; font-size: 14px; font-weight: 600; }
-        .back-link:hover { text-decoration: underline; }
-
-        .subtitle { color: var(--color-text-muted); font-size: 14px; margin-bottom: 24px; }
-
-        .compare-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 12px; }
-        @media (max-width: 800px) { .compare-grid { grid-template-columns: 1fr; } }
-
-        .compare-card {
-            background: var(--color-bg-secondary);
-            border: 1px solid var(--color-border);
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: var(--shadow-sm);
-            position: relative;
-        }
-        .compare-card.pac { border-top: 3px solid var(--color-primary); }
-        .compare-card.l1 { border-top: 3px solid var(--color-warning); }
-        .compare-card.l0 { border-top: 3px solid #a855f7; }
-        .compare-card h3 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
-        .compare-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; color: var(--color-text-muted); }
-        .compare-row .val { color: var(--color-text-primary); font-weight: 600; }
-        .compare-row.big .val { font-size: 20px; }
-        .gain-pos { color: var(--color-safe) !important; }
-        .gain-neg { color: var(--color-danger) !important; }
-        .n-badge { font-size: 11px; color: var(--color-text-muted); }
-
-        .signal-arrow {
-            position: absolute; top: 16px; right: 16px;
-            font-size: 22px; line-height: 1;
-        }
-        .signal-up { color: var(--color-safe); }
-        .signal-down { color: var(--color-danger); }
-        .signal-neutral { color: var(--color-neutral); font-size: 18px; }
-        .signal-caption {
-            font-size: 11px; font-weight: 600; margin-top: 4px; text-align: right;
-        }
-        .thin-sample-note {
-            text-align: center; font-size: 12px; color: var(--color-text-muted);
-            margin-bottom: 24px; font-style: italic;
-        }
-
-        .winner-banner {
-            text-align: center;
-            padding: 14px;
-            border-radius: 10px;
-            background: var(--color-hover);
-            font-size: 15px;
-            font-weight: 600;
-            margin-bottom: 28px;
-        }
-
-        .section-title { font-size: 17px; font-weight: 700; margin: 28px 0 14px; }
-
-        .card {
-            background: var(--color-bg-secondary);
-            border: 1px solid var(--color-border);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: var(--shadow-sm);
-        }
-
-        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .form-group label { display: block; font-size: 12px; color: var(--color-text-muted); margin-bottom: 4px; }
-        .form-group input {
-            width: 100%; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px;
-            background: var(--color-bg); color: var(--color-text-primary); font-size: 14px;
-        }
-        .btn {
-            padding: 10px 18px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600;
-            cursor: pointer; transition: background 0.15s;
-        }
-        .btn-primary { background: var(--color-primary); color: white; }
-        .btn-primary:hover { background: var(--color-primary-hover); }
-        .btn-danger-outline {
-            background: transparent; color: var(--color-danger); border: 1px solid var(--color-danger);
-            padding: 4px 10px; font-size: 12px; border-radius: 6px; cursor: pointer;
-        }
-
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-border); }
-        th { color: var(--color-text-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
-        td.num { text-align: right; font-variant-numeric: tabular-nums; }
-
-        .empty-note { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
-        .error-banner {
-            display: none; background: var(--color-danger); color: white; padding: 10px 14px;
-            border-radius: 8px; margin-bottom: 16px; font-size: 13px;
-        }
-        .hint { font-size: 12px; color: var(--color-text-muted); margin-top: 10px; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAC — monitoraggio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --text:#e6edf3; --muted:#8b949e; --green:#3fb950; --red:#f85149; --blue:#58a6ff; --amber:#d29922; }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  header { padding:16px; border-bottom:1px solid #30363d; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header a { color:var(--blue); text-decoration:none; }
+  main { padding:16px; max-width:1100px; margin:0 auto; }
+  .panel { background:var(--panel); border:1px solid #30363d; border-radius:10px; padding:14px; margin-bottom:14px; }
+  h2 { font-size:1.05rem; margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:0.9rem; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .card { background:#0d1117; border:1px solid #30363d; border-radius:8px; padding:10px; }
+  .card .k { color:var(--muted); font-size:0.8rem; }
+  .card .v { font-size:1.2rem; font-weight:600; margin-top:4px; }
+  .pos { color:var(--green); } .neg { color:var(--red); }
+  .drop { border:2px dashed #30363d; border-radius:10px; padding:16px; text-align:center; }
+  .drop input { margin:6px 0; }
+  button { background:var(--blue); color:#0d1117; border:0; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
+  .chart-box { position:relative; height:300px; }
+  table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+  th, td { padding:6px 8px; border-bottom:1px solid #30363d; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  .msg { margin-top:8px; font-size:0.9rem; }
+  @media (max-width:600px) { main { padding:10px; } .chart-box { height:240px; } }
+</style>
 </head>
 <body>
-<div class="container">
-    <div class="header-top">
-        <div>
-            <div class="header-title">💰 PAC vs Sistema Attivo</div>
-            <div class="subtitle">Versamenti reali su un paniere diversificato, a confronto con il portafoglio attivo del sistema — stesso principio del backtest, ma con dati veri.</div>
-        </div>
-        <a href="/" class="back-link">← Torna alla dashboard</a>
+<header>
+  <strong>PAC — monitoraggio</strong>
+  <span><a href="/">← Dashboard</a></span>
+</header>
+<main>
+
+  <section class="panel">
+    <h2>Importa estratti Directa</h2>
+    <div class="drop">
+      <div class="muted">Esporta da Directa e trascina qui i due file: lo storico ordini e il patrimonio totale.</div>
+      <div style="margin-top:8px">
+        <label>Ordini: <input type="file" id="f-ordini" accept=".csv"></label><br>
+        <label>Patrimonio: <input type="file" id="f-patrimonio" accept=".csv"></label><br>
+        <button id="btn-import">Importa</button>
+      </div>
+      <div id="import-msg" class="msg"></div>
     </div>
+  </section>
 
-    <div id="errorBanner" class="error-banner"></div>
+  <section class="panel">
+    <h2>Riepilogo <span class="muted" id="data-ref"></span></h2>
+    <div class="cards" id="cards"><div class="muted">Caricamento…</div></div>
+  </section>
 
-    <div id="winnerBanner" class="winner-banner" style="display:none;"></div>
+  <section class="panel">
+    <h2>Conto contro VWCE (stessi versamenti)</h2>
+    <div class="muted">Linea blu: patrimonio del conto. Linea grigia: gli stessi versamenti investiti solo in VWCE.</div>
+    <div class="chart-box"><canvas id="chart-conto"></canvas></div>
+  </section>
 
-    <div class="compare-grid">
-        <div class="compare-card pac">
-            <div class="signal-arrow" id="pacArrow"></div>
-            <h3>📈 PAC</h3>
-            <div class="compare-row"><span>Versato</span><span class="val" id="pacInvested">—</span></div>
-            <div class="compare-row"><span>Valore attuale</span><span class="val" id="pacValue">—</span></div>
-            <div class="compare-row big"><span>Rendimento</span><span class="val" id="pacGain">—</span></div>
-            <div class="n-badge" id="pacN"></div>
-        </div>
-        <div class="compare-card l1">
-            <div class="signal-arrow" id="l1Arrow"></div>
-            <h3>⚡ L1 — Trend Sicuro</h3>
-            <div class="compare-row"><span>Versato</span><span class="val" id="l1Invested">—</span></div>
-            <div class="compare-row"><span>Valore attuale</span><span class="val" id="l1Value">—</span></div>
-            <div class="compare-row big"><span>Rendimento</span><span class="val" id="l1Gain">—</span></div>
-            <div class="n-badge" id="l1N"></div>
-        </div>
-        <div class="compare-card l0">
-            <div class="signal-arrow" id="l0Arrow"></div>
-            <h3>🔍 L0 — Deep Recovery</h3>
-            <div class="compare-row"><span>Versato</span><span class="val" id="l0Invested">—</span></div>
-            <div class="compare-row"><span>Valore attuale</span><span class="val" id="l0Value">—</span></div>
-            <div class="compare-row big"><span>Rendimento</span><span class="val" id="l0Gain">—</span></div>
-            <div class="n-badge" id="l0N"></div>
-        </div>
-    </div>
-    <div class="thin-sample-note">🔼 = dove pesare di più · 🔽 = dove pesare di meno · ➡️ = differenza minima o campione troppo piccolo per reagire</div>
+  <section class="panel">
+    <h2>Piano mensile: previsto contro eseguito</h2>
+    <div class="chart-box"><canvas id="chart-piano"></canvas></div>
+    <table style="margin-top:10px">
+      <thead><tr><th>Mese</th><th>Previsto</th><th>Eseguito</th><th>%</th></tr></thead>
+      <tbody id="tbl-piano"></tbody>
+    </table>
+  </section>
 
-    <div class="card">
-        <div class="hint" style="margin:0;">I versamenti sono <strong>generati automaticamente</strong> dai piani PAC qui sotto (il monitor li registra col prezzo di chiusura del giorno). Nessun inserimento manuale: se un fill reale su Directa differisce, si corregge la singola riga nello storico.</div>
-    </div>
-
-    <div class="section-title">Piani PAC automatici</div>
-    <div class="card">
-        <p style="color:var(--color-text-muted);margin-top:0">
-            Il monitor registra da solo i versamenti di questi piani nei giorni fissi del mese,
-            usando la chiusura del giorno. Con "Importo/vers." valorizzato compra quote intere
-            entro il budget (come Directa); le esecuzioni reali vengono poi corrette dallo Storico Directa.
-        </p>
-        <table id="plansTable">
-            <thead>
-                <tr><th>ETF</th><th class="num">Importo/vers.</th><th class="num">Quote stim.</th><th>Giorni del mese</th><th class="num">Commiss.</th><th>Broker</th><th>Dal</th><th>Stato</th></tr>
-            </thead>
-            <tbody id="plansBody"></tbody>
-        </table>
-        <div id="plansEmpty" class="empty-note" style="display:none;">Nessun piano automatico configurato.</div>
-    </div>
-
-    <div class="section-title">Posizioni PAC</div>
-    <div class="card">
-        <table id="positionsTable">
-            <thead>
-                <tr><th>ETF</th><th class="num">Quote</th><th class="num">Costo medio</th><th class="num">Prezzo attuale</th><th class="num">Valore</th><th class="num">Commissioni tot.</th><th class="num">Gain/Loss</th></tr>
-            </thead>
-            <tbody id="positionsBody"></tbody>
-        </table>
-        <div id="positionsEmpty" class="empty-note" style="display:none;">Nessun versamento ancora registrato.</div>
-    </div>
-
-    <div class="section-title">Storico versamenti</div>
-    <div class="card">
-        <table id="contribTable">
-            <thead>
-                <tr><th>Data</th><th>ETF</th><th class="num">Importo</th><th class="num">Commissione</th><th class="num">Prezzo</th><th class="num">Quote</th><th></th></tr>
-            </thead>
-            <tbody id="contribBody"></tbody>
-        </table>
-        <div id="contribEmpty" class="empty-note" style="display:none;">Nessun versamento ancora registrato.</div>
-    </div>
-</div>
-
+</main>
 <script>
-const CONFIG = { apiBase: '' };
+const fmt = (n, d=0) => n == null ? '—' : Number(n).toLocaleString('it-IT', {minimumFractionDigits:d, maximumFractionDigits:d});
+const eur = (n, d=0) => n == null ? '—' : fmt(n, d) + ' €';
+let chartConto = null, chartPiano = null;
 
-document.addEventListener('DOMContentLoaded', () => {
-    loadPac();
+function card(k, v, cls='') { return `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`; }
+
+async function caricaDati() {
+  const r = await fetch('/api/pac/account');
+  const d = await r.json();
+  const s = d.summary;
+  if (!s) {
+    document.getElementById('cards').innerHTML = '<div class="muted">Nessun dato. Importa gli estratti Directa.</div>';
+    return;
+  }
+  document.getElementById('data-ref').textContent = '· al ' + s.data;
+  const g = s.guadagno;
+  document.getElementById('cards').innerHTML =
+    card('Versato', eur(s.versato)) +
+    card('Patrimonio', eur(s.patrimonio)) +
+    card('Guadagno', eur(g), g >= 0 ? 'pos' : 'neg') +
+    card('Rendimento', s.rendimento_pct == null ? '—' : fmt(s.rendimento_pct, 2) + '%', (s.rendimento_pct||0) >= 0 ? 'pos' : 'neg') +
+    card('VWCE stessi €', eur(s.vwce_valore)) +
+    card('Distacco vs VWCE', eur(s.distacco_vwce), (s.distacco_vwce||0) >= 0 ? 'pos' : 'neg') +
+    card('Liquidità', s.liquidita_pct == null ? '—' : fmt(s.liquidita_pct, 1) + '%');
+
+  const labels = d.series.map(x => x.date);
+  const dsConto = [
+    { label:'Patrimonio conto', data: d.series.map(x => x.patrimonio), borderColor:'#58a6ff', pointRadius:0, tension:0.2 },
+    { label:'Versato', data: d.series.map(x => x.versato), borderColor:'#8b949e', borderDash:[4,4], pointRadius:0, stepped:true },
+    { label:'VWCE stessi €', data: d.series.map(x => x.vwce), borderColor:'#d29922', pointRadius:0, tension:0.2 },
+  ];
+  if (chartConto) chartConto.destroy();
+  chartConto = new Chart(document.getElementById('chart-conto'), {
+    type:'line', data:{labels, datasets:dsConto},
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#e6edf3'}}},
+      scales:{ x:{ticks:{color:'#8b949e',maxTicksLimit:8}}, y:{ticks:{color:'#8b949e', callback:v=>fmt(v)+' €'}} } }
+  });
+
+  const m = d.monthly;
+  if (chartPiano) chartPiano.destroy();
+  chartPiano = new Chart(document.getElementById('chart-piano'), {
+    type:'bar',
+    data:{ labels:m.map(x=>x.mese), datasets:[
+      {label:'Previsto', data:m.map(x=>x.previsto), backgroundColor:'#30363d'},
+      {label:'Eseguito', data:m.map(x=>x.eseguito), backgroundColor:'#3fb950'} ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#e6edf3'}}},
+      scales:{ x:{ticks:{color:'#8b949e'}}, y:{ticks:{color:'#8b949e', callback:v=>fmt(v)+' €'}} } }
+  });
+  document.getElementById('tbl-piano').innerHTML = m.map(x =>
+    `<tr><td>${x.mese}</td><td>${eur(x.previsto)}</td><td>${eur(x.eseguito)}</td>
+     <td class="${(x.percentuale||0) < 90 ? 'neg' : 'pos'}">${x.percentuale == null ? '—' : fmt(x.percentuale,1)+'%'}</td></tr>`).join('');
+}
+
+document.getElementById('btn-import').addEventListener('click', async () => {
+  const fo = document.getElementById('f-ordini').files[0];
+  const fp = document.getElementById('f-patrimonio').files[0];
+  const msg = document.getElementById('import-msg');
+  if (!fo && !fp) { msg.textContent = 'Seleziona almeno un file.'; return; }
+  const fd = new FormData();
+  if (fo) fd.append('ordini', fo);
+  if (fp) fd.append('patrimonio', fp);
+  msg.textContent = 'Importazione in corso…';
+  try {
+    const r = await fetch('/api/pac/import', { method:'POST', body:fd });
+    const j = await r.json();
+    if (!r.ok) { msg.textContent = 'Errore: ' + (j.error || r.status); return; }
+    const o = j.ordini ? `Ordini PAC: ${j.ordini.pac_salvati} salvati (${eur(j.ordini.pac_importo,2)}).` : '';
+    const p = j.patrimonio ? ` Conto: ${j.patrimonio.giorni} giorni, ${j.patrimonio.movimenti} movimenti.` : '';
+    msg.textContent = 'Importato. ' + o + p;
+    caricaDati();
+  } catch (e) { msg.textContent = 'Errore di rete: ' + e; }
 });
 
-function fmtEur(v) {
-    if (v === null || v === undefined) return '—';
-    return v.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-}
-function fmtPct(v) {
-    if (v === null || v === undefined) return '—';
-    return (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
-}
-
-async function loadPac() {
-    const errEl = document.getElementById('errorBanner');
-    errEl.style.display = 'none';
-    try {
-        const res = await fetch(`${CONFIG.apiBase}/api/pac`);
-        if (!res.ok) throw new Error(`API error ${res.status}`);
-        const data = await res.json();
-        renderComparison(data.comparison);
-        renderPlans(data.plans);
-        renderPositions(data.positions);
-        renderContributions(data.contributions);
-    } catch (e) {
-        errEl.textContent = 'Errore nel caricamento: ' + e.message;
-        errEl.style.display = 'block';
-    }
-}
-
-const SLEEVE_LABELS = { pac: 'PAC', l1: 'L1', l0: 'L0' };
-const ARROW_ICON = { up: '🔼', down: '🔽', neutral: '➡️', 'n/a': '' };
-const ARROW_CLASS = { up: 'signal-up', down: 'signal-down', neutral: 'signal-neutral', 'n/a': '' };
-
-function renderSleeve(prefix, data) {
-    document.getElementById(prefix + 'Invested').textContent = fmtEur(data.total_invested);
-    document.getElementById(prefix + 'Value').textContent = fmtEur(data.total_value);
-    const gainEl = document.getElementById(prefix + 'Gain');
-    gainEl.textContent = fmtPct(data.gain_pct);
-    gainEl.className = 'val ' + (data.gain_pct === null ? '' : (data.gain_pct >= 0 ? 'gain-pos' : 'gain-neg'));
-    document.getElementById(prefix + 'N').textContent =
-        data.n_positions > 0 ? `${data.n_positions} posizion${data.n_positions === 1 ? 'e' : 'i'}` : 'nessuna posizione';
-
-    const arrowEl = document.getElementById(prefix + 'Arrow');
-    arrowEl.innerHTML = ARROW_ICON[data.signal] || '';
-    arrowEl.className = 'signal-arrow ' + (ARROW_CLASS[data.signal] || '');
-}
-
-function renderComparison(cmp) {
-    renderSleeve('pac', cmp.pac);
-    renderSleeve('l1', cmp.l1);
-    renderSleeve('l0', cmp.l0);
-
-    const banner = document.getElementById('winnerBanner');
-    const withGain = ['pac', 'l1', 'l0'].filter(k => cmp[k].gain_pct !== null);
-    if (withGain.length >= 2) {
-        const ranked = withGain.slice().sort((a, b) => cmp[b].gain_pct - cmp[a].gain_pct);
-        const best = ranked[0], worst = ranked[ranked.length - 1];
-        const spread = cmp[best].gain_pct - cmp[worst].gain_pct;
-        // FIX 2026-08-25: prima il banner guardava solo lo spread, senza il vincolo
-        // "almeno 3 posizioni per sleeve" gia' applicato dal backend alle frecce (vedi
-        // app.py::get_pac) — poteva dichiarare un vincitore mentre le frecce mostravano
-        // tutte neutral, un'incoerenza visibile con solo 1-2 posizioni per sleeve.
-        const minNOk = withGain.every(k => cmp[k].n_positions >= 3);
-        if (spread < 3 || !minNOk) {
-            banner.textContent = '⚖️ Rendimenti troppo vicini (o campione ancora piccolo) per indicare dove pesare di più';
-        } else {
-            banner.textContent = `🏆 In vantaggio: ${SLEEVE_LABELS[best]} (+${spread.toFixed(2)} punti percentuali su ${SLEEVE_LABELS[worst]})`;
-        }
-        banner.style.display = 'block';
-    } else {
-        banner.style.display = 'none';
-    }
-}
-
-function renderPlans(plans) {
-    const body = document.getElementById('plansBody');
-    const empty = document.getElementById('plansEmpty');
-    body.innerHTML = '';
-    if (!plans || plans.length === 0) { empty.style.display = 'block'; return; }
-    empty.style.display = 'none';
-    plans.forEach(p => {
-        body.innerHTML += `<tr>
-            <td>${p.ticker}<br><small style="color:var(--color-text-muted)">${p.fund_name || p.isin}</small></td>
-            <td class="num">${p.amount_eur_per_exec != null ? fmtEur(p.amount_eur_per_exec) : '—'}</td>
-            <td class="num">${(+p.shares_per_exec).toLocaleString('it-IT')}</td>
-            <td>${(p.exec_days || []).join(', ')}</td>
-            <td class="num">${fmtEur(p.fee_eur)}</td>
-            <td>${p.broker}</td>
-            <td>${p.start_date}</td>
-            <td>${p.active ? '<span style="color:var(--color-pos,#1a7f37)">attivo</span>' : 'sospeso'}</td>
-        </tr>`;
-    });
-}
-
-function renderPositions(positions) {
-    const body = document.getElementById('positionsBody');
-    const empty = document.getElementById('positionsEmpty');
-    body.innerHTML = '';
-    if (!positions || positions.length === 0) {
-        empty.style.display = 'block';
-        return;
-    }
-    empty.style.display = 'none';
-    positions.forEach(p => {
-        const gainClass = (p.gain_pct ?? 0) >= 0 ? 'gain-pos' : 'gain-neg';
-        body.innerHTML += `<tr>
-            <td>${p.ticker}<br><small style="color:var(--color-text-muted)">${p.fund_name || ''}</small></td>
-            <td class="num">${p.total_shares.toFixed(4)}</td>
-            <td class="num">${p.avg_cost !== null ? p.avg_cost.toFixed(4) + '€' : '—'}</td>
-            <td class="num">${p.current_price !== null ? p.current_price.toFixed(4) + '€' : '—'}</td>
-            <td class="num">${fmtEur(p.current_value)}</td>
-            <td class="num">${fmtEur(p.total_fees)}</td>
-            <td class="num ${gainClass}">${fmtEur(p.gain_eur)} (${fmtPct(p.gain_pct)})</td>
-        </tr>`;
-    });
-}
-
-function renderContributions(contribs) {
-    const body = document.getElementById('contribBody');
-    const empty = document.getElementById('contribEmpty');
-    body.innerHTML = '';
-    if (!contribs || contribs.length === 0) {
-        empty.style.display = 'block';
-        return;
-    }
-    empty.style.display = 'none';
-    contribs.slice().reverse().forEach(c => {
-        const badge = c.source === 'auto'
-            ? ' <span style="font-size:.75em;background:#e7f0ff;color:#1c4e8a;padding:1px 5px;border-radius:3px">auto</span>'
-            : '';
-        body.innerHTML += `<tr>
-            <td>${c.contribution_date}${badge}</td>
-            <td>${c.ticker}</td>
-            <td class="num">${fmtEur(c.amount_eur)}</td>
-            <td class="num">${fmtEur(c.fee_eur)}</td>
-            <td class="num">${c.price.toFixed(4)}€</td>
-            <td class="num">${c.shares.toFixed(4)}</td>
-            <td><button class="btn-danger-outline" onclick="deleteContribution(${c.id})">Rimuovi</button></td>
-        </tr>`;
-    });
-}
-
-async function deleteContribution(id) {
-    if (!confirm('Rimuovere questo versamento?')) return;
-    try {
-        const res = await fetch(`${CONFIG.apiBase}/api/pac/${id}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error('Errore rimozione');
-        loadPac();
-    } catch (e) {
-        alert('Errore: ' + e.message);
-    }
-}
+caricaDati();
 </script>
 </body>
 </html>

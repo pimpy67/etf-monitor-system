@@ -17,7 +17,6 @@ from pdf_generator import generate_parameters_pdf
 from pdf_generator_complete import generate_complete_pdf
 from technical_analysis import ETFTechnicalAnalyzer
 from order_pricing import compute_order_prices
-import radar_compute
 
 app = Flask(__name__)
 db  = PriceDatabase()
@@ -845,67 +844,6 @@ def action_summary():
     return jsonify({'items': items, 'count': len(items), 'timestamp': datetime.now().isoformat()})
 
 
-@app.route('/api/approach-radar')
-def get_approach_radar():
-    """
-    Radar Anticipato (2026-08-25, idea utente): ETF ancora sotto EMA20 (non
-    ancora L1/L2 per allineamento) ma la cui distanza dall'EMA20, MACD histogram
-    e ADX stanno migliorando in modo statisticamente consistente su una finestra
-    mobile (regressione lineare + R² minimo — vedi
-    technical_analysis.py::compute_approach_signal). Puramente informativo, non
-    tocca suggest_level().
-
-    Il calcolo pesante (~200 ETF) gira una volta per ciclo del monitor e viene
-    salvato in data/radar_approach.json — vedi radar_compute.py. Qui si legge il
-    file (istantaneo); si ricalcola solo se manca/e' vecchio o se arrivano
-    parametri non standard.
-
-    Query param opzionali: days (default 7), min_r2 (default 0.3).
-    """
-    try:
-        lookback = request.args.get('days', type=int)
-        min_r2 = request.args.get('min_r2', type=float)
-
-        data = _get_dashboard_data()
-        if not data:
-            return jsonify({'error': 'Dashboard data non disponibile'}), 404
-
-        return jsonify(radar_compute.get_radar('approach', data, db,
-                                               lookback=lookback, min_r2=min_r2))
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/bounce-radar')
-def get_bounce_radar():
-    """
-    Radar Rimbalzo EMA20 (2026-08-25, idea utente): ETF gia' sopra la EMA20
-    che stanno ritracciando verso di essa ma, prima di romperla, invertono la
-    pendenza e tornano a salire — test riuscito del supporto durante un
-    pullback in trend (vedi
-    technical_analysis.py::compute_pullback_bounce_signal). Complementare al
-    Radar Anticipato. Puramente informativo, non tocca suggest_level().
-
-    Come /api/approach-radar: legge data/radar_bounce.json (precalcolato dal
-    monitor, vedi radar_compute.py), ricalcola solo se manca/vecchio o con
-    parametri non standard.
-
-    Query param opzionali: days (default 10), min_r2 (default 0.3).
-    """
-    try:
-        lookback = request.args.get('days', type=int)
-        min_r2 = request.args.get('min_r2', type=float)
-
-        data = _get_dashboard_data()
-        if not data:
-            return jsonify({'error': 'Dashboard data non disponibile'}), 404
-
-        return jsonify(radar_compute.get_radar('bounce', data, db,
-                                               lookback=lookback, min_r2=min_r2))
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
 @app.route('/api/portfolio', methods=['GET'])
 def get_portfolio():
     """Portafoglio personale ETF arricchito con dati attuali."""
@@ -1427,6 +1365,134 @@ def add_pac():
     if ok:
         return jsonify({'status': 'ok', 'isin': isin})
     return jsonify({'error': 'Errore salvataggio'}), 503
+
+
+@app.route('/api/pac/import', methods=['POST'])
+def import_directa():
+    """Import degli estratti Directa: 'ordini' (storico ordini) e 'patrimonio'
+    (patrimonio giornaliero + movimenti). Gli acquisti PAC del piano diventano
+    versamenti (source='directa_import'), il resto è solo informativo. Idempotente."""
+    import pac_directa_import as pdi
+    result = {'ordini': None, 'patrimonio': None}
+    try:
+        f_ord = request.files.get('ordini')
+        if f_ord:
+            orders = pdi.parse_orders(f_ord.read())
+            pac = [o for o in orders if o['is_pac']]
+            grouped = {}
+            for o in pac:
+                key = (o['isin'], o['placed_at'].date())
+                g = grouped.setdefault(key, {'ticker': o['ticker'], 'name': o['name'],
+                                             'qty': 0.0, 'amount': 0.0})
+                g['qty'] += o['qty_executed']
+                g['amount'] += o['amount_eur']
+            saved = 0
+            for (isin, day), g in grouped.items():
+                if g['qty'] <= 0 or g['amount'] <= 0:
+                    continue
+                price = g['amount'] / g['qty']
+                if db.add_pac_contribution(isin, g['ticker'], day.isoformat(), round(g['amount'], 2),
+                                           round(price, 4), fund_name=g['name'], broker='Directa',
+                                           fee_eur=0.0, source='directa_import'):
+                    saved += 1
+            result['ordini'] = {'totali': len(orders), 'pac_raggruppati': len(grouped),
+                                'pac_salvati': saved, 'pac_importo': round(sum(o['amount_eur'] for o in pac), 2)}
+            if saved < len(grouped):
+                result['ordini']['attenzione'] = f'{len(grouped) - saved} acquisti PAC NON salvati: controlla il log del server'
+
+        f_pat = request.files.get('patrimonio')
+        if f_pat:
+            snaps, flows = pdi.parse_account(f_pat.read())
+            n_snap = db.upsert_account_daily([s for s in snaps])
+            n_flow = db.upsert_account_flows([f for f in flows if f['kind'] != 'ALTRO'])
+            result['patrimonio'] = {'giorni': n_snap, 'movimenti': n_flow,
+                                    'ultimo_patrimonio': snaps[-1]['patrimonio'] if snaps else None}
+        if not f_ord and not f_pat:
+            return jsonify({'error': 'Nessun file ricevuto (campi: ordini, patrimonio)'}), 400
+        return jsonify({'status': 'ok', **result})
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Import fallito: {e}'}), 500
+
+
+@app.route('/api/pac/account', methods=['GET'])
+def pac_account():
+    """Dati per i grafici: andamento del conto Directa contro VWCE con gli stessi versamenti,
+    e piano mensile previsto contro eseguito. Il piano si passa con ?plan=4716 (€/mese)."""
+    import bisect
+    daily = db.get_account_daily()
+    flows = db.get_account_flows()
+    if not daily:
+        return jsonify({'daily': [], 'flows': [], 'summary': None, 'monthly': []})
+
+    deposits = [f for f in flows if f['kind'] == 'VERSAMENTO']
+    closes = db.get_close_since('VWCE.MI', daily[0]['date'])
+    c_dates = [d for d, _ in closes]
+    c_vals = [v for _, v in closes]
+
+    def close_on(d):
+        i = bisect.bisect_right(c_dates, d) - 1
+        return c_vals[i] if i >= 0 else None
+
+    # Benchmark: ogni versamento compra VWCE al prezzo del giorno (o il precedente)
+    dep_sorted = sorted(deposits, key=lambda f: f['date'])
+    shares_by_day = {}
+    for f in dep_sorted:
+        p = close_on(f['date'])
+        if p:
+            shares_by_day.setdefault(f['date'], 0.0)
+            shares_by_day[f['date']] += f['amount'] / p
+    series = []
+    shares = 0.0
+    versato = 0.0
+    dep_dates = sorted(shares_by_day)
+    for row in daily:
+        d = row['date']
+        for dd in dep_dates:
+            if dd == d:
+                shares += shares_by_day[dd]
+        for f in deposits:
+            if f['date'] == d:
+                versato += f['amount']
+        pv = close_on(d)
+        series.append({
+            'date': d.isoformat(),
+            'patrimonio': row['patrimonio'],
+            'liquidita': row['liquidita'],
+            'portafoglio': row['portafoglio'],
+            'versato': round(versato, 2),
+            'vwce': round(shares * pv, 2) if pv else None,
+        })
+
+    last = series[-1]
+    gain = last['patrimonio'] - last['versato']
+    summary = {
+        'versato': last['versato'],
+        'patrimonio': last['patrimonio'],
+        'guadagno': round(gain, 2),
+        'rendimento_pct': round(gain / last['versato'] * 100, 2) if last['versato'] else None,
+        'vwce_valore': last['vwce'],
+        'distacco_vwce': round(last['patrimonio'] - last['vwce'], 2) if last['vwce'] else None,
+        'liquidita_pct': round(last['liquidita'] / last['patrimonio'] * 100, 1) if last['patrimonio'] else None,
+        'data': last['date'],
+    }
+
+    # Piano mensile: previsto (parametro) contro eseguito (versamenti PAC importati)
+    try:
+        plan = float(request.args.get('plan', 4716))
+    except ValueError:
+        plan = 4716.0
+    executed = {}
+    for c in db.get_pac_contributions():
+        key = str(c['contribution_date'])[:7]
+        executed[key] = executed.get(key, 0.0) + float(c['amount_eur'])
+    monthly = [{'mese': k, 'previsto': plan, 'eseguito': round(v, 2),
+                'percentuale': round(v / plan * 100, 1) if plan else None}
+               for k, v in sorted(executed.items())]
+
+    return jsonify({'series': series, 'flows': [{**f, 'date': f['date'].isoformat()} for f in flows],
+                    'summary': summary, 'monthly': monthly})
 
 
 @app.route('/api/pac/<int:contribution_id>', methods=['DELETE'])
