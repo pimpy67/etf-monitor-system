@@ -13,6 +13,9 @@ import io
 import re
 
 PAC_TICKERS = {"GOAI", "DAPP", "GBSE", "XMAE", "VWCE", "GAGG", "HLT"}
+# Ticker dei prezzi nel database (etf_price_history) per ciascun ticker del PAC
+PAC_PRICE_TICKER = {"GOAI": "GOAI.PA", "DAPP": "DAPP.MI", "GBSE": "GBSE.MI", "XMAE": "XMAE.MI",
+                    "VWCE": "VWCE.MI", "GAGG": "GAGG.MI", "HLT": "HLT.PA"}
 PAC_DAYS = (1, 8, 15, 23)
 PAC_DAY_TOLERANCE = 2
 

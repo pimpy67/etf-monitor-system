@@ -1117,6 +1117,29 @@ def pac_account():
                 'percentuale': round(v / plan * 100, 1) if plan else None}
                for k, v in sorted(executed.items())]
 
+    # Valore del solo PAC: quote acquistate dal PAC × ultimo prezzo disponibile dell'ETF
+    from pac_directa_import import PAC_PRICE_TICKER
+    pac_rows = [c for c in db.get_pac_contributions() if c.get('source') == 'directa_import']
+    pac_invested = 0.0
+    pac_value = 0.0
+    pac_missing = []
+    qty_by_ticker = {}
+    for c in pac_rows:
+        pac_invested += float(c['amount_eur'])
+        qty_by_ticker[c['ticker']] = qty_by_ticker.get(c['ticker'], 0.0) + float(c['shares'])
+    for tk, qty in qty_by_ticker.items():
+        price_ticker = PAC_PRICE_TICKER.get(tk, tk)
+        closes = db.get_close_since(price_ticker, datetime(2000, 1, 1).date())
+        if not closes:
+            pac_missing.append(tk)
+            continue
+        pac_value += qty * closes[-1][1]
+    summary['pac_investito'] = round(pac_invested, 2)
+    summary['pac_valore'] = round(pac_value, 2) if not pac_missing else None
+    summary['pac_guadagno'] = round(pac_value - pac_invested, 2) if not pac_missing else None
+    summary['pac_rendimento_pct'] = round((pac_value / pac_invested - 1) * 100, 2) if (not pac_missing and pac_invested) else None
+    summary['pac_prezzi_mancanti'] = pac_missing
+
     return jsonify({'series': series, 'flows': [{**f, 'date': f['date'].isoformat()} for f in flows],
                     'summary': summary, 'monthly': monthly})
 
