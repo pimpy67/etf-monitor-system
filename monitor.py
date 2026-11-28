@@ -1094,25 +1094,19 @@ class ETFMonitor:
         except Exception as e:
             add_log(f"ERRORE Trailing stops: {e}")
 
-        # 6. Invia alert (solo se run principale)
-        if send_daily_report:
-            try:
-                add_log("Invio alert...")
-                self.send_alerts(results)
-            except Exception as e:
-                add_log(f"ERRORE Alert: {e}")
-        else:
-            add_log("Alert saltati (refresh silenzioso)")
+        # 6. Email di ingresso L0/L1 DISATTIVATE (2026-11-28): il sistema ora monitora
+        # solo PAC, sentiment e condizioni per la dashboard. Nessun alert automatico.
+        add_log("Alert L0/L1 disattivati")
 
         # STEP 3b — Auto-genera i versamenti PAC dai piani salvati (etf_pac_plan).
         # L'utente ha impostato un PAC ricorrente su Directa (giorni fissi del mese, quote
         # fisse) — qui si registrano le esecuzioni automaticamente col prezzo di chiusura,
         # invece di doverle inserire a mano ogni volta.
-        try:
-            self._process_pac_plans()
-        except Exception as e:
-            add_log(f"⚠️  Errore auto-tracking PAC: {e}")
-            add_log(traceback.format_exc())
+        # DISATTIVATO (2026-11-28): le esecuzioni PAC reali arrivano dall'import degli
+        # estratti Directa (/api/pac/import). L'auto-generazione usava prezzi stimati e
+        # ha prodotto righe source='auto' che non corrispondono agli acquisti veri.
+        # self._process_pac_plans()
+        add_log("Auto-tracking PAC disattivato: fonte = import Directa")
 
         # STEP 4 — Aggiorna SL/SG suggerito per portafoglio L1
         tightening_events = []
@@ -1165,29 +1159,8 @@ class ETFMonitor:
             except Exception as e:
                 add_log(f"⚠️  Errore aggiornamento snapshot Preferiti: {e}")
 
-        # STEP 8 — Sincronizza segnali L1 al portafoglio personale
-        try:
-            from sync_l1_portfolio import PortfolioL1Syncer
-            
-            # Filtra i segnali L1 (suggested_level == 1)
-            l1_signals = [r for r in results if r.get('suggested_level') == 1]
-            
-            if l1_signals:
-                syncer = PortfolioL1Syncer(self.db)
-                sync_result = syncer.sync_l1_entries(l1_signals)
-                add_log(f"Portfolio L1 Sync: {sync_result['added']} added, {sync_result['skipped']} skipped")
-                
-                # Invia email con nuove posizioni aggiunte
-                if sync_result['added'] > 0:
-                    for detail in sync_result['details']:
-                        if detail['added']:
-                            add_log(f"  ✅ {detail['ticker']} → Portfolio L1 (Entry €{detail['entry_price']:.2f})")
-            else:
-                add_log("Portfolio L1 Sync: No new L1 signals to add")
-                
-        except Exception as e:
-            add_log(f"⚠️  Portfolio L1 Sync error: {e}")
-
+        # STEP 8 — Sincronizzazione automatica L1 → portafoglio DISATTIVATA (2026-11-28):
+        # le posizioni le registra solo l'utente, dal PAC importato da Directa.
 
         # Aggiorna stop loss suggerito per portafoglio (formula continua)
         try:
