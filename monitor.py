@@ -440,7 +440,7 @@ class ETFMonitor:
         # Calcolate solo per gli ETF con Asset Class 'Bond'. Solo informativo per la dashboard.
         bond_conditions = None
         try:
-            if str(asset_class or '').strip().lower() == 'bond':
+            if str(asset_class or '').strip().lower() == 'bond' and analysis.get('data_status') != 'money_market_etf':
                 close_b = hist['Close'] if 'Close' in hist else hist.iloc[:, 0]
                 ema20_b = analysis.get('ema20_series')
                 if ema20_b is None:
