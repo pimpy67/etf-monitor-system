@@ -99,7 +99,8 @@ async function caricaDati() {
     card('Liquidità', s.liquidita_pct == null ? '—' : fmt(s.liquidita_pct, 1) + '%') +
     card('PAC investito', eur(s.pac_investito, 2)) +
     card('PAC valore attuale', s.pac_valore == null ? 'prezzi mancanti' : eur(s.pac_valore, 2)) +
-    card('PAC rendimento', s.pac_rendimento_pct == null ? '—' : fmt(s.pac_rendimento_pct, 2) + '%', (s.pac_rendimento_pct||0) >= 0 ? 'pos' : 'neg');
+    card('PAC rendimento', s.pac_rendimento_pct == null ? '—' : fmt(s.pac_rendimento_pct, 2) + '%', (s.pac_rendimento_pct||0) >= 0 ? 'pos' : 'neg') +
+    card('PAC XIRR annuo', s.pac_xirr_pct == null ? '—' : fmt(s.pac_xirr_pct, 2) + '% (' + fmt(s.pac_mesi_storico, 1) + ' mesi)', (s.pac_xirr_pct||0) >= 0 ? 'pos' : 'neg');
 
   const labels = d.series.map(x => x.date);
   const dsConto = [

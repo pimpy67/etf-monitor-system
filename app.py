@@ -1140,6 +1140,30 @@ def pac_account():
     summary['pac_rendimento_pct'] = round((pac_value / pac_invested - 1) * 100, 2) if (not pac_missing and pac_invested) else None
     summary['pac_prezzi_mancanti'] = pac_missing
 
+    # XIRR del solo PAC: acquisti (negativi) alle date reali, valore attuale alla data dell'ultimo prezzo
+    summary['pac_xirr_pct'] = None
+    summary['pac_mesi_storico'] = None
+    if not pac_missing and pac_rows and pac_value > 0:
+        cf = []
+        for c in pac_rows:
+            d = datetime.strptime(str(c['contribution_date'])[:10], '%Y-%m-%d').date()
+            cf.append((d, -float(c['amount_eur'])))
+        end_date = datetime.strptime(summary['data'], '%Y-%m-%d').date()
+        cf.append((end_date, pac_value))
+        t0 = min(d for d, _ in cf)
+        def _npv(r):
+            return sum(a / (1 + r) ** ((d - t0).days / 365.0) for d, a in cf)
+        lo, hi = -0.99, 5.0
+        if _npv(lo) * _npv(hi) < 0:
+            for _ in range(200):
+                mid = (lo + hi) / 2
+                if _npv(mid) > 0:
+                    lo = mid
+                else:
+                    hi = mid
+            summary['pac_xirr_pct'] = round(mid * 100, 2)
+        summary['pac_mesi_storico'] = round((end_date - t0).days / 30.44, 1)
+
     return jsonify({'series': series, 'flows': [{**f, 'date': f['date'].isoformat()} for f in flows],
                     'summary': summary, 'monthly': monthly})
 
