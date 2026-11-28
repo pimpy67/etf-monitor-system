@@ -443,6 +443,8 @@ class ETFMonitor:
             if str(asset_class or '').strip().lower() == 'bond':
                 close_b = hist['Close'] if 'Close' in hist else hist.iloc[:, 0]
                 ema20_b = analysis.get('ema20_series')
+                if ema20_b is None:
+                    ema20_b = analyzer._ema(close_b, 20)
                 if ema20_b is not None and len(close_b) >= 2:
                     bt = analyzer.suggest_bond_trend_entry(close_b, ema20_b,
                                                            persistence_days=12, dist_max_pct=0.3)
