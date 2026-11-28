@@ -1387,8 +1387,15 @@ def import_directa():
                 g['qty'] += o['qty_executed']
                 g['amount'] += o['amount_eur']
             saved = 0
+            conflicts = []
+            existing = db.get_pac_sources()
             for (isin, day), g in grouped.items():
                 if g['qty'] <= 0 or g['amount'] <= 0:
+                    continue
+                prev = existing.get((isin, day))
+                if prev is not None and prev != 'directa_import':
+                    # Riga inserita a mano o da altro processo: non si sovrascrive mai.
+                    conflicts.append({'isin': isin, 'data': day.isoformat(), 'sorgente_esistente': prev})
                     continue
                 price = g['amount'] / g['qty']
                 if db.add_pac_contribution(isin, g['ticker'], day.isoformat(), round(g['amount'], 2),
@@ -1397,7 +1404,10 @@ def import_directa():
                     saved += 1
             result['ordini'] = {'totali': len(orders), 'pac_raggruppati': len(grouped),
                                 'pac_salvati': saved, 'pac_importo': round(sum(o['amount_eur'] for o in pac), 2)}
-            if saved < len(grouped):
+            result['ordini']['conflitti'] = conflicts
+            if conflicts:
+                result['ordini']['attenzione'] = f'{len(conflicts)} acquisti PAC non importati perché esistono già righe di altra sorgente (non sovrascritte)'
+            elif saved < len(grouped):
                 result['ordini']['attenzione'] = f'{len(grouped) - saved} acquisti PAC NON salvati: controlla il log del server'
 
         f_pat = request.files.get('patrimonio')

@@ -1561,6 +1561,21 @@ class PriceDatabase:
         finally:
             conn.close()
 
+    def get_pac_sources(self) -> Dict[tuple, str]:
+        """Mappa (isin, data) -> sorgente dei versamenti PAC già presenti."""
+        conn = self._get_connection()
+        if not conn:
+            return {}
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT isin, contribution_date, source FROM etf_pac_contributions")
+                return {(r[0], r[1]): r[2] for r in cur.fetchall()}
+        except Exception as e:
+            logging.error(f"Errore get_pac_sources: {e}")
+            return {}
+        finally:
+            conn.close()
+
     def get_pac_contributions(self, isin: str = None) -> List[Dict]:
         """Tutti i versamenti PAC, opzionalmente filtrati per ISIN, ordinati per data."""
         conn = self._get_connection()
