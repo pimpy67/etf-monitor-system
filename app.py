@@ -1123,15 +1123,15 @@ def pac_account():
     pac_invested = 0.0
     pac_value = 0.0
     pac_missing = []
-    qty_by_ticker = {}
+    qty_by_isin = {}
     for c in pac_rows:
         pac_invested += float(c['amount_eur'])
-        qty_by_ticker[c['ticker']] = qty_by_ticker.get(c['ticker'], 0.0) + float(c['shares'])
-    for tk, qty in qty_by_ticker.items():
-        price_ticker = PAC_PRICE_TICKER.get(tk, tk)
-        closes = db.get_close_since(price_ticker, datetime(2000, 1, 1).date())
+        qty_by_isin[c['isin']] = qty_by_isin.get(c['isin'], 0.0) + float(c['shares'])
+    for isin, qty in qty_by_isin.items():
+        price_ticker = PAC_PRICE_TICKER.get(isin)
+        closes = db.get_close_since(price_ticker, datetime(2000, 1, 1).date()) if price_ticker else []
         if not closes:
-            pac_missing.append(tk)
+            pac_missing.append(isin)
             continue
         pac_value += qty * closes[-1][1]
     summary['pac_investito'] = round(pac_invested, 2)

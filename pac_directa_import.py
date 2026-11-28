@@ -14,8 +14,9 @@ import re
 
 PAC_TICKERS = {"GOAI", "DAPP", "GBSE", "XMAE", "VWCE", "GAGG", "HLT"}
 # Ticker dei prezzi nel database (etf_price_history) per ciascun ticker del PAC
-PAC_PRICE_TICKER = {"GOAI": "GOAI.PA", "DAPP": "DAPP.MI", "GBSE": "GBSE.MI", "XMAE": "XMAE.MI",
-                    "VWCE": "VWCE.MI", "GAGG": "GAGG.MI", "HLT": "HLT.PA"}
+PAC_PRICE_TICKER = {"LU1861132840": "GOAI.PA", "IE00BMDKNW35": "DAPP.MI", "JE00B8DFY052": "GBSE.MI",
+                    "IE000VXC51U5": "XMAE.MI", "IE00BK5BQT80": "VWCE.MI", "LU1437024729": "GAGG.MI",
+                    "LU1834986900": "HLT.PA"}  # chiave: ISIN (il ticker salvato può avere suffisso vecchio)
 PAC_DAYS = (1, 8, 15, 23)
 PAC_DAY_TOLERANCE = 2
 
