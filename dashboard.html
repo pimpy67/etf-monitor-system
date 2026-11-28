@@ -367,7 +367,6 @@ body { font-family:'Segoe UI',sans-serif; background:linear-gradient(135deg,#1a1
 <div class="header">
   <div class="header-left">
     <h1>ETF Monitor</h1>
-    <a href="/portfolio" class="nav-link" title="Visualizza portafoglio con stop loss">📊 Portafoglio</a>
     <a href="/pac" class="nav-link" title="PAC vs portafoglio attivo — confronto reale">💰 PAC</a>
     <a href="/riconciliazione" class="nav-link" title="Confronta l'estratto Directa con le posizioni del monitor">🔀 Riconciliazione</a>
     <div class="summary-bar">
@@ -401,51 +400,6 @@ body { font-family:'Segoe UI',sans-serif; background:linear-gradient(135deg,#1a1
   <div class="hp-row"><span class="hp-label">ETF con errore</span><span class="hp-value" id="hpEtfsErr">-</span></div>
   <div class="hp-row"><span class="hp-label">Monitor in esecuzione</span><span class="hp-value" id="hpRunning">-</span></div>
   <div class="hp-errors" id="hpErrors"></div>
-</div>
-
-<!-- ── Modal Portafoglio ──────────────────────────────────────────────────── -->
-<div class="modal-overlay" id="portfolioModal" onclick="if(event.target===this)closePortfolioModal()">
-  <div class="modal-box">
-    <h3 id="pfModalTitle">&#128200; Aggiungi al Portafoglio</h3>
-    <div class="modal-field"><label>ETF</label><input type="text" id="pfFundName" readonly style="color:#8b949e;cursor:default;"></div>
-    <div class="modal-field"><label>ISIN</label><input type="text" id="pfIsin" readonly style="color:#555;cursor:default;font-family:monospace;font-size:0.82em;"></div>
-    <div class="modal-field"><label>Data Acquisto</label><input type="date" id="pfEntryDate"></div>
-    <div class="modal-field"><label>Prezzo Acquisto</label><input type="number" id="pfEntryPrice" step="0.0001" min="0" placeholder="es. 84.5200"></div>
-    <div class="modal-field"><label>Broker</label>
-      <select id="pfBroker">
-        <option value="Directa">Directa (Stop/Limite non in parallelo)</option>
-        <option value="Webank">Webank (SL+TP in parallelo, OCO)</option>
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button class="btn-cancel" onclick="closePortfolioModal()">Annulla</button>
-      <button class="btn-primary" id="pfSubmitBtn" onclick="submitPortfolioEntry()">Aggiungi</button>
-    </div>
-  </div>
-</div>
-
-<div class="modal-overlay" id="sellModal" onclick="if(event.target===this)closeSellModal()">
-  <div class="modal-box">
-    <h3 id="sellModalTitle">&#128184; Registra Vendita</h3>
-    <div id="sellPartialInfo" style="display:none;margin-bottom:12px;padding:8px 12px;background:rgba(255,140,0,0.1);border:1px solid rgba(255,140,0,0.3);border-radius:6px;font-size:0.82em;color:#ff8c00;">
-      &#129463; <strong>Piede Dentro attivo</strong> — venduto 90% il <span id="sellPartialDate"></span> a <span id="sellPartialPrice"></span>. Qui chiudi il 10% residuo.
-    </div>
-    <div class="modal-field"><label>ETF</label><input type="text" id="sellFundName" readonly style="color:#8b949e;cursor:default;"></div>
-    <div class="modal-field"><label>ISIN</label><input type="text" id="sellIsin" readonly style="color:#555;cursor:default;font-family:monospace;font-size:0.82em;"></div>
-    <div class="modal-field"><label>Data</label><input type="date" id="sellExitDate"></div>
-    <div class="modal-field"><label>Prezzo</label><input type="number" id="sellExitPrice" step="0.0001" min="0" placeholder="es. 84.5200"></div>
-    <!-- Azioni per posizione intera -->
-    <div id="sellActionsFull" class="modal-actions">
-      <button class="btn-cancel" onclick="closeSellModal()">Annulla</button>
-      <button class="btn-primary" style="background:rgba(255,140,0,0.2);border-color:rgba(255,140,0,0.5);color:#ff8c00;" onclick="submitSell('partial')">&#129463; Piede Dentro (90%)</button>
-      <button class="btn-primary" style="background:rgba(248,81,73,0.25);border-color:rgba(248,81,73,0.5);color:#f85149;" onclick="submitSell('full')">Vendi 100%</button>
-    </div>
-    <!-- Azioni per posizione già parziale (chiudi 10%) -->
-    <div id="sellActionsPartial" class="modal-actions" style="display:none;">
-      <button class="btn-cancel" onclick="closeSellModal()">Annulla</button>
-      <button class="btn-primary" style="background:rgba(248,81,73,0.25);border-color:rgba(248,81,73,0.5);color:#f85149;" onclick="submitSell('full')">Chiudi Posizione (10%)</button>
-    </div>
-  </div>
 </div>
 
 <!-- ── Detail Modal (lightbox) ───────────────────────────────────────────── -->
@@ -536,9 +490,6 @@ body { font-family:'Segoe UI',sans-serif; background:linear-gradient(135deg,#1a1
   </div>
 </div>
 
-<!-- ── Action Banner: cosa devo fare oggi (2026-09-05) ───────────────────── -->
-<div id="actionBannerContainer"></div>
-
 <!-- ── Market Regime Widget ──────────────────────────────────────────────── -->
 <div id="marketRegimeContainer" style="background:rgba(0,100,200,0.08); border-top:1px solid rgba(88,166,255,0.3); border-bottom:1px solid rgba(88,166,255,0.2); padding:14px 20px;">
   <div style="max-width:var(--content-max); margin:0 auto; display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
@@ -612,15 +563,10 @@ let allData = null;
 let activeCat = 'all';
 let catDim = 'settore';            // 'settore' | 'geografia' | 'categoria' — dimensione filtro
 let searchQuery = '';
-let portfolioIsins = new Set();
-let portfolioMap   = {};     // isin → {entry_date, entry_price, fund_name} — portafoglio personale
 let allEtfMap = {};          // isin → {nome, price}
 let l1TrackingMap = {};      // isin → {entry_date, entry_price, pct_gain, days_in_l1, is_new}
 let l1ExitsData = [];
 let recentExitsMap = {};  // isin → {exit_date, days_ago}
-let portfolioSectionOpen = true;   // aperto di default (richiesta utente 2026-08-25)
-let favoriteIsins = new Set();     // isin ticker seguiti manualmente ("Preferiti")
-let favoritesSectionOpen = true;   // aperto di default
 let sectorMomentumOpen = true;     // aperto di default
 let level3Open = false;            // L3 (Universo) chiuso di default, si apre a tendina
 let historyCache = {};
@@ -629,8 +575,6 @@ let pfEditMode = false;      // true = modifica, false = aggiunta
 // ── Init ──────────────────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
   loadHealth();
-  loadPortfolio();
-  loadFavorites();
   document.addEventListener('keydown', e => { if(e.key==='Escape') { closeDetail(); closePortfolioModal(); closeSellModal(); } });
   document.addEventListener('click', function(e) {
     const panel = document.getElementById('healthPanel');
@@ -640,8 +584,6 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   setInterval(loadData, 60000);
   setInterval(loadHealth, 120000);
-  setInterval(loadPortfolio, 120000);
-  setInterval(loadFavorites, 120000);
 
   // Deep-link da mail (Preferiti/Radar L2): ?isin=...&ticker=... apre subito il
   // dettaglio dell'ETF, senza dover cercarlo a mano nella dashboard.
@@ -702,10 +644,8 @@ async function loadData() {
     console.warn('l1-exits non disponibile:', e.message);
   }
 
-  buildRecentExitsMap();
   renderDashboard();
   loadMarketRegime();  // Carica regime di mercato
-  loadActionSummary(); // Banner "Cosa devo fare oggi" (2026-09-05)
 }
 
 // ── Action Banner: "Cosa devo fare oggi" ────────────────────────────────────
@@ -713,55 +653,10 @@ async function loadData() {
 // toccati sulle posizioni reali, nuovi ingressi L1/L0. Nessuna logica nuova qui,
 // solo presentazione: l'obiettivo è che la prima cosa vista in dashboard sia
 // "cosa fare", non l'elenco parametri (richiesta utente 2026-09-05).
-async function loadActionSummary() {
-  const el = document.getElementById('actionBannerContainer');
-  if (!el) return;
-  try {
-    const res = await fetch('/api/action-summary');
-    const data = await res.json();
-    const items = data.items || [];
-    if (items.length === 0) {
-      el.innerHTML = `
-        <div style="background:rgba(63,185,80,0.08);border-top:1px solid rgba(63,185,80,0.3);border-bottom:1px solid rgba(63,185,80,0.2);padding:16px 20px;">
-          <div style="max-width:var(--content-max);margin:0 auto;color:#3fb950;font-weight:600;font-size:1.15em;">
-            ✅ Nessuna azione richiesta oggi
-          </div>
-        </div>`;
-      return;
-    }
-    const colors = { action: '#f85149', warn: '#d29922', info: '#58a6ff' };
-    const rows = items.map(it => `
-      <div style="padding:6px 0;color:#f0f4f8;font-size:1.15em;line-height:1.5;">
-        <span style="margin-right:8px;">${it.icon}</span>${it.text}
-      </div>`).join('');
-    const worst = items[0].level;
-    el.innerHTML = `
-      <div style="background:rgba(248,81,73,0.06);border-top:2px solid ${colors[worst] || '#58a6ff'};border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 20px;">
-        <div style="max-width:var(--content-max);margin:0 auto;">
-          <div style="font-size:1em;color:#c3cad4;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;font-weight:700;">📌 Cosa devo fare oggi</div>
-          ${rows}
-        </div>
-      </div>`;
-  } catch (e) {
-    console.warn('action-summary non disponibile:', e.message);
-    el.innerHTML = '';
-  }
-}
+
 
 // ── Recent L1 exits map ───────────────────────────────────────────────────
-function buildRecentExitsMap() {
-  recentExitsMap = {};
-  const today = new Date(); today.setHours(0,0,0,0);
-  l1ExitsData.forEach(ex => {
-    if (!ex.isin || !ex.exit_date) return;
-    const exitDate = ex.exit_date.substring(0,10);
-    const existing = recentExitsMap[ex.isin];
-    if (!existing || exitDate > existing.exit_date) {
-      const daysAgo = Math.round((today - new Date(exitDate)) / (1000*60*60*24));
-      recentExitsMap[ex.isin] = { exit_date: exitDate, days_ago: daysAgo };
-    }
-  });
-}
+
 
 // ── Load Market Regime ────────────────────────────────────────────────────
 async function loadMarketRegime() {
@@ -813,8 +708,6 @@ function renderDashboard() {
   if (!allData) return;
 
   // Salva lo stato del portfolio/preferiti/radar prima di ri-renderizzare
-  const wasPortfolioOpen = portfolioSectionOpen;
-  const wasFavoritesOpen = favoritesSectionOpen;
 
   const s = allData.summary || {};
   document.getElementById('totCount').textContent = s.total_etfs || 0;
@@ -878,7 +771,6 @@ function renderDashboard() {
   sections.push(renderLevelSection(1, 'AZIONARIO', 'level-1', l1list));
 
   // Portfolio — subito sotto L0/L1 (richiesta utente 2026-08-25)
-  sections.push(renderPortfolioSection());
 
   // FUORI (ex L3 Universo): lista collassata a tendina, chiusa di default.
   // Ripristinata: senza di essa la dashboard non mostra nessun ETF quando AZIONARIO è vuoto.
@@ -888,21 +780,11 @@ function renderDashboard() {
   }
 
   // Preferiti + Sentiment (settori/geografia) + legenda parametri
-  sections.push(renderFavoritesSection());
   sections.push(renderSentimentPanel());
   sections.push(renderParamRef());
 
   document.getElementById('mainContent').innerHTML = sections.join('');
 
-  // Ripristina lo stato del portfolio/preferiti se erano aperti
-  if (wasPortfolioOpen) {
-    portfolioSectionOpen = false; // Reset per il toggle
-    togglePortfolioSection();
-  }
-  if (wasFavoritesOpen) {
-    favoritesSectionOpen = false; // Reset per il toggle
-    toggleFavoritesSection();
-  }
 
 }
 
@@ -1094,17 +976,13 @@ function renderETFRow(e, lvl) {
     nomeBadges = typeTag + exl1;
   }
 
-  const inPf = portfolioIsins.has(isin);
-  const pfBtn = isin ? `<button class="btn-portfolio-add ${inPf?'in-portfolio':''}" onclick="event.stopPropagation();openPortfolioModal('${isin}')" title="${inPf?'Nel portafoglio':'Aggiungi al portafoglio'}">${inPf?'&#10003;':'+ Port.'}</button>` : '';
-  const inFav = favoriteIsins.has(isin);
-  const favBtn = isin ? `<button onclick="event.stopPropagation();toggleFavorite('${isin}')" title="${inFav?'Rimuovi dai preferiti':'Aggiungi ai preferiti'}" style="background:none;border:none;cursor:pointer;font-size:1.35em;line-height:1;padding:0 3px 0 0;color:${inFav?'#FFC000':'#8b949e'};flex-shrink:0;text-shadow:${inFav?'0 0 6px rgba(255,192,0,0.5)':'none'};">${inFav?'&#9733;':'&#9734;'}</button>` : '';
 
   // Per L0, aggiungi il colore di sfondo e il badge score
   const trStyle = lvl === 0 ? `style="cursor:pointer;background-color:${l0BgColor};color:#fff;"` : `style="cursor:pointer;"`;
 
   return `<tr ${trStyle} onclick="openETFDetail('${encodeURIComponent(ticker)}','${isin}')">
     <td class="col-nome">
-      <div class="etf-nome">${favBtn}<span class="etf-nome-text">${nome}</span>${nomeBadges}${pfBtn}</div>
+      <div class="etf-nome"><span class="etf-nome-text">${nome}</span>${nomeBadges}</div>
       <div style="font-size:1em;color:#9ba7b4;font-family:monospace;font-weight:600;letter-spacing:0.03em;margin-top:3px;">${isin}</div>
     </td>
     <td class="col-ticker" style="color:#8b949e">${ticker}</td>
@@ -1119,151 +997,25 @@ function renderETFRow(e, lvl) {
 
 // ── L1 exits render ───────────────────────────────────────────────────────
 // ── Portfolio section HTML builder ────────────────────────────────────────
-function renderPortfolioSection() {
-  return `
-  <div class="portfolio-section" id="portfolioSection">
-    <div class="portfolio-header" onclick="event.stopPropagation();togglePortfolioSection()">
-      <h3>&#128200; Portafoglio Personale</h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="portfolioCount" style="font-size:0.78em;color:#555">0 ETF</span>
-        <span id="portfolioToggle" style="color:#555;font-size:0.75em">&#9660;</span>
-      </div>
-    </div>
-    <div class="portfolio-body" id="portfolioBody" style="display:none;">
-      <div style="display:flex;gap:0;border-bottom:1px solid #444;margin-bottom:12px;">
-        <button id="tab-l1" class="portfolio-tab active" onclick="switchPortfolioTab('L1')" style="flex:1;padding:8px;background:#1c2128;border:1px solid #444;border-bottom:none;cursor:pointer;color:#58a6ff;font-weight:600;">📊 AZIONARIO Portfolio (0)</button>
-      </div>
-      <div id="portfolioContentL1" style="display:block;"></div>
-      <div id="slPanel" style="margin-top:20px;"></div>
-    </div>
-  </div>`;
-}
 
-function switchPortfolioTab(tabType) {
-  // Solo il tab AZIONARIO (L0/L2 rimossi dal sistema)
-  const l1Tab = document.getElementById('tab-l1');
-  const l1Content = document.getElementById('portfolioContentL1');
-  if (l1Tab) { l1Tab.style.background = '#1c2128'; l1Tab.style.color = '#58a6ff'; }
-  if (l1Content) l1Content.style.display = 'block';
-}
+
+
 
 // ── Preferiti (watchlist personale) ──────────────────────────────────────
 // Diversi dal Portafoglio (nessuna posizione reale, nessun prezzo di carico)
 // e dalla L2 Readiness sopra (quella è generata automaticamente dal sistema —
 // qui è l'utente a scegliere manualmente cosa seguire nel tempo).
-function renderFavoritesSection() {
-  return `
-  <div class="portfolio-section" id="favoritesSection">
-    <div class="portfolio-header" onclick="event.stopPropagation();toggleFavoritesSection()">
-      <h3>&#11088; Preferiti — Watchlist Personale</h3>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span id="favoritesCount" style="font-size:0.78em;color:#555">0 ETF</span>
-        <span id="favoritesToggle" style="color:#555;font-size:0.75em">&#9660;</span>
-      </div>
-    </div>
-    <div class="portfolio-body" id="favoritesBody" style="display:none;">
-      <p style="margin:0 0 12px;font-size:0.88em;color:#aaa;">ETF che segui manualmente — non sono posizioni reali. Il monitor traccia ogni giorno come cambiano le condizioni e le riassume nell'email del portafoglio.</p>
-      <div id="favoritesContent"></div>
-    </div>
-  </div>`;
-}
 
-function toggleFavoritesSection() {
-  favoritesSectionOpen = !favoritesSectionOpen;
-  const body = document.getElementById('favoritesBody');
-  const tog  = document.getElementById('favoritesToggle');
-  if (body) body.style.display = favoritesSectionOpen ? 'block' : 'none';
-  if (tog)  tog.innerHTML = favoritesSectionOpen ? '&#9650;' : '&#9660;';
-  if (favoritesSectionOpen) loadFavorites();
-}
 
-async function loadFavorites() {
-  try {
-    const res  = await fetch('/api/favorites');
-    const data = await res.json();
-    const favs = data.favorites || [];
-    const isinsBefore = favoriteIsins;
-    favoriteIsins = new Set(favs.map(f => f.isin));
-    const countEl = document.getElementById('favoritesCount');
-    if (countEl) countEl.textContent = favs.length + ' ETF';
-    const contentEl = document.getElementById('favoritesContent');
-    if (contentEl) contentEl.innerHTML = renderFavoritesTable(favs);
-    // Se le stelline nella tabella principale erano già state disegnate prima
-    // che i preferiti arrivassero (race al primo caricamento), ridisegna.
-    if (allData && isinsBefore.size !== favoriteIsins.size) renderDashboard();
-  } catch(e) { console.error('Favorites load error', e); }
-}
 
-function renderFavoritesTable(favs) {
-  if (!favs.length) return `<p style="text-align:center;padding:16px;color:#8b949e;font-size:0.95em">Nessun preferito ancora — clicca la stellina ☆ accanto a un ETF per iniziare a seguirlo.</p>`;
 
-  // Ordine progressivo: più condizioni soddisfatte in cima, meno condizioni in fondo
-  const sorted = favs.slice().sort((a, b) => (b.buy_count ?? -1) - (a.buy_count ?? -1));
 
-  const LEVEL_LABEL = {1:'AZIONARIO', 3:'FUORI'};
-  const rows = sorted.map(f => {
-    const lvlBadge = f.level != null ? `<span class="lv-badge lv${f.level}">${LEVEL_LABEL[f.level]}</span>` : '<span style="color:#555">—</span>';
-    const bc = f.buy_count != null ? `${f.buy_count}/7` : '—';
-    const regime = f.regime === 'BULL' ? '<span class="regime-bull">▲ Bull</span>'
-                 : f.regime === 'BEAR' ? '<span class="regime-bear">▼ Bear</span>'
-                 : f.regime === 'LATERALE' ? '<span class="regime-lat">▬ Laterale</span>' : '—';
-    const price = f.price != null ? fmtNum(f.price, 4) : '—';
-    const tickerEsc = (f.ticker || '').replace(/'/g, "\\'");
-    return `<tr style="cursor:pointer" onclick="openETFDetail('${tickerEsc}','${f.isin}')">
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08)">
-        <strong style="font-size:1.05em;">${f.nome || f.ticker}</strong><br>
-        <span style="font-size:0.88em;color:#8b949e;font-family:monospace;letter-spacing:0.02em;">${f.ticker || ''} · ${f.isin}</span>
-      </td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${lvlBadge}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-weight:700;font-size:1.05em;">${bc}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;font-size:1.05em;">${regime}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:right;font-weight:600;">${price}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">${getPortfolioButton(f.isin)}</td>
-      <td style="padding:10px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center">
-        <button onclick="event.stopPropagation();removeFavorite('${f.isin}')" style="background:none;border:1px solid rgba(220,53,69,0.5);color:#f87070;border-radius:4px;cursor:pointer;font-size:0.85em;font-weight:600;padding:4px 10px;">Rimuovi</button>
-      </td>
-    </tr>`;
-  }).join('');
 
-  return `<table style="width:100%;border-collapse:collapse;font-size:0.95em">
-    <thead><tr style="color:#aaa;text-align:left;text-transform:uppercase;letter-spacing:0.03em;font-size:0.78em;">
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15)">ETF</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Livello</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Condizioni</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center">Regime</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:right">Prezzo</th>
-      <th style="padding:8px;border-bottom:1px solid rgba(255,255,255,0.15);text-align:center"></th>
-    </tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-}
 
-async function toggleFavorite(isin) {
-  if (!isin) return;
-  if (favoriteIsins.has(isin)) {
-    await removeFavorite(isin);
-  } else {
-    const info = allEtfMap[isin] || {};
-    try {
-      await fetch('/api/favorites', {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({isin, ticker: info.ticker || '', nome: info.nome || ''})
-      });
-      favoriteIsins.add(isin);
-      renderDashboard();
-      loadFavorites();
-    } catch(e) { console.error('Add favorite error', e); }
-  }
-}
 
-async function removeFavorite(isin) {
-  try {
-    await fetch('/api/favorites/' + encodeURIComponent(isin), {method: 'DELETE'});
-    favoriteIsins.delete(isin);
-    renderDashboard();
-    loadFavorites();
-  } catch(e) { console.error('Remove favorite error', e); }
-}
+
+
+
 
 
 // ── Param ref HTML ─────────────────────────────────────────────────────────
@@ -1525,256 +1277,24 @@ function exportParametersPDF() {
 }
 
 // ── Portfolio ──────────────────────────────────────────────────────────────
-async function loadPortfolio() {
-  try {
-    const res  = await fetch('/api/portfolio');
-    const data = await res.json();
-    const pf   = data.portfolio || [];
-    portfolioIsins = new Set(pf.map(p => p.isin));
-    portfolioMap   = {};
-    pf.forEach(p => {
-      portfolioMap[p.isin] = {
-        entry_date: p.entry_date, entry_price: p.entry_price, fund_name: p.fund_name,
-        is_partial: p.is_partial || false,
-        partial_exit_date: p.partial_exit_date || null,
-        partial_exit_price: p.partial_exit_price || null,
-        stop_loss_inserted: p.stop_loss_inserted || null,
-        shares: p.shares || null,
-      };
-    });
-    const countEl = document.getElementById('portfolioCount');
-    if (countEl) countEl.textContent = pf.length + ' ETF';
-    renderPortfolio(pf);
-    // Load SL data for all portfolio entries
-    loadAllPortfolioSLData();
-  } catch(e) { console.error('Portfolio load error', e); }
-}
 
-async function loadAllPortfolioSLData() {
-  try {
-    const resp = await fetch('/api/portfolio-sl');
-    if (!resp.ok) return;
-    const data = await resp.json();
-    const positions = data.positions || [];
 
-    window.portfolioSharesMap = window.portfolioSharesMap || {};
 
-    positions.forEach(pos => {
-      const isin = pos.isin;
-      // Nota: NON sovrascrivere qui il testo di sl-sugg-{isin} — renderPortfolio()
-      // lo ha già popolato con p.prezzo_stop (via /api/portfolio), che include
-      // ratchet + buffer di avvicinamento al TP. pos.sl_suggested qui è il valore
-      // "ufficiale" grezzo, senza quella logica: sovrascriverlo lo vanificherebbe.
 
-      const slPersInput = document.getElementById('sl-pers-' + isin);
-      if (slPersInput && !slPersInput.value) slPersInput.value = pos.sl_inserted || '';
-      window.portfolioSharesMap[isin] = pos.shares || null;
-      updatePortfolioRowPL(isin, pos.entry_price);
-    });
-  } catch(e) {
-    console.log('Error loading portfolio SL data:', e);
-  }
-}
 
-function renderPortfolio(portfolio) {
-  // Separa i portfolio per tipo
-  const l1Portfolio = portfolio.filter(p => p.portfolio_type === 'L1' || !p.portfolio_type);
-  
-  const contentL1 = document.getElementById('portfolioContentL1');
-  
-  if (!contentL1) return;
-  
-  // Aggiorna conteggi tab
-  document.getElementById('tab-l1').innerHTML = `📊 AZIONARIO Portfolio (${l1Portfolio.length})`;
-  
-  // Renderizza L1
-  if (l1Portfolio.length === 0) {
-    contentL1.innerHTML = '<div class="portfolio-empty">Nessun ETF nel portafoglio L1.<br><span style="color:#374151;">Usa il pulsante <strong style="color:#58a6ff;">+ Port.</strong> su un ETF L1.</span></div>';
-  } else {
-    contentL1.innerHTML = renderPortfolioTable(l1Portfolio, 'L1');
-  }
-  
-  // Aggiorna conteggio principale
-  const portfolioCount = document.getElementById('portfolioCount');
-  if (portfolioCount) {
-    portfolioCount.textContent = portfolio.length + ' ETF';
-  }
-}
 
-function renderPortfolioTable(portfolioData, portfolioType) {
-  if (!portfolioData || portfolioData.length === 0) return '';
-  
-  let tableHtml = `<table class="portfolio-table">
-    <thead><tr>
-      <th style="width:28%">ETF</th>
-      <th style="width:10%">Acquisto</th>
-      <th style="width:9%">Pr. Acq.</th>
-      <th style="width:9%">Pr. Att.</th>
-      <th style="width:8%">Perf %</th>
-      <th style="width:10%;text-align:center">Drawdown [Liv]</th>
-      <th style="width:6%;text-align:center">RSI</th>
-      <th style="width:8%;text-align:center">Dist EMA20</th>
-      <th style="width:8%;text-align:center">Storico</th>
-      <th style="width:14%;text-align:center">Azioni</th>
-    </tr></thead>
-    <tbody>`;
-  
-  tableHtml += portfolioData.map(p => {
-    const perf = p.perf_pct;
-    const perfCls = perf > 0 ? 'pos' : perf < 0 ? 'neg' : 'zero';
-    const perfStr = perf != null ? (perf > 0 ? '+' : '') + perf.toFixed(2) + '%' : '-';
-    const rsiVal  = p.rsi != null ? parseFloat(p.rsi).toFixed(0) : '-';
-    const rsiCls  = p.rsi < 35 ? 'oversold' : p.rsi <= 65 ? 'optimal' : p.rsi <= 75 ? 'mid' : 'overbought';
-    const distEma = p.dist_ema20 != null ? (p.dist_ema20 > 0 ? '+' : '') + parseFloat(p.dist_ema20).toFixed(1) + '%' : '-';
-    const distCls = (p.dist_ema20||0) > 0 ? 'pos' : (p.dist_ema20||0) < 0 ? 'neg' : 'zero';
-    const prAtt   = p.current_price != null ? parseFloat(p.current_price).toFixed(4) : '-';
-    const prAcq   = p.entry_price   != null ? parseFloat(p.entry_price).toFixed(4) : '-';
-    const isin = p.isin;
-    const etfData = allEtfMap[isin] || {};
-    const lvActual = etfData.level != null ? etfData.level : p.level;
-    const ddFromPeak = etfData.drawdown_from_peak != null ? etfData.drawdown_from_peak : 0;
-    const ddStr = ddFromPeak !== 0 ? (ddFromPeak > 0 ? '+' : '') + ddFromPeak.toFixed(2) + '%' : '—';
-    const ddCls = ddFromPeak > 0 ? 'pos' : ddFromPeak < 0 ? 'neg' : 'zero';
-    const lvBadge = lvActual != null ? `<span class="lv-badge lv${lvActual}">L${lvActual}</span>` : '-';
-    const drawdownBadge = `<span class="pct ${ddCls}">${ddStr}</span>&nbsp;${lvBadge}`;
-    const partialBadgePf = p.is_partial
-      ? `<span style="display:inline-block;background:rgba(255,140,0,0.18);color:#ff8c00;font-size:0.62em;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:5px;border:1px solid rgba(255,140,0,0.4);vertical-align:middle;" title="Piede Dentro: 90% venduto il ${p.partial_exit_date||'?'} a ${p.partial_exit_price||'?'}">&#129463; 10%</span>`
-      : '';
-    return `<tr id="pf-row-${isin}" style="cursor:pointer;" onclick="openETFDetail('${(allEtfMap[isin]?.ticker||'').replace(/'/g,"\'")}','${isin}')">
-      <td style="font-weight:700">${p.fund_name||isin}${partialBadgePf}<br><span class="isin-sub">${isin}</span></td>
-      <td style="color:#aab2bd">${p.entry_date||'-'}</td>
-      <td style="font-family:monospace">${prAcq}</td>
-      <td style="font-family:monospace">${prAtt}</td>
-      <td><span class="perf-badge ${perfCls}">${perfStr}</span></td>
-      <td style="text-align:center">${drawdownBadge}</td>
-      <td class="rsi-val ${rsiCls}" style="text-align:center">${rsiVal}</td>
-      <td class="pct ${distCls}" style="text-align:center">${distEma}</td>
-      <td style="text-align:center"><button class="btn-toggle-hist" onclick="event.stopPropagation();toggleEtfHistory('${isin}')" id="btn-hist-${isin}">&#9660; 30gg</button></td>
-      <td style="text-align:center;white-space:nowrap">
-        <button class="btn-pf-action btn-edit" onclick="event.stopPropagation();openEditPortfolioModal('${isin}')" title="Modifica">&#9998;</button>
-        <button class="btn-pf-action btn-sell" onclick="event.stopPropagation();openSellModal('${isin}')" title="Vendi">&#128184;</button>
-        <button class="btn-remove" onclick="event.stopPropagation();removeFromPortfolio('${isin}')" title="Rimuovi">&#10005;</button>
-      </td>
-    </tr>
-    <tr class="sl-row" id="pf-sl-${isin}" style="background:rgba(88,166,255,0.04);">
-      <td colspan="10" style="padding:12px;">
-        <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:16px;align-items:end;">
-          <div><div class="sl-label">Pr. Carico <span style="text-transform:none;">(${p.broker || 'Directa'})</span></div><span class="sl-value" style="color:#58a6ff;">€${prAcq}</span></div>
-          <div><div class="sl-label">Prezzo Stop (Trigger)${p.stop_tightened ? ' 🔶' : ''}</div><span class="sl-value" style="color:#58a6ff;" id="sl-sugg-${isin}">${p.prezzo_stop ? '€' + parseFloat(p.prezzo_stop).toFixed(4) : '—'}</span></div>
-          <div><div class="sl-label">Prezzo Limite</div><span class="sl-value" style="color:#58a6ff;">${p.prezzo_limite_stop ? '€' + parseFloat(p.prezzo_limite_stop).toFixed(4) : '—'}</span></div>
-          <div><div class="sl-label">${p.order_parallel_ok ? 'Stop Personale' : 'Prezzo Stop Personale (Trigger)'}</div><input type="text" class="sl-input" style="color:#58a6ff;" id="trigger-pers-${isin}" placeholder="Trigger inserito" value="${p.trigger_inserted ? parseFloat(p.trigger_inserted).toFixed(4) : ''}" oninput="updatePortfolioRowPL('${isin}',${prAcq})"></div>
-          <div><div class="sl-label">${p.order_parallel_ok ? 'SL Personale' : 'Prezzo Limite Personale'}</div><input type="text" class="sl-input" style="color:#58a6ff;" id="sl-pers-${isin}" placeholder="${p.order_parallel_ok ? 'Inserisci SL' : 'Prezzo limite, non trigger'}" value="${p.sl_inserted ? parseFloat(p.sl_inserted).toFixed(4) : ''}" oninput="updatePortfolioRowPL('${isin}',${prAcq})"></div>
-          <div><div class="sl-label">Target TP</div><span class="sl-value" style="color:#3fb950;" id="tp-sugg-${isin}">${p.prezzo_limite_tp ? '€' + parseFloat(p.prezzo_limite_tp).toFixed(4) : '—'}</span></div>
-          <div><div class="sl-label">P&amp;L (Prezzo Limite Personale)</div><span class="sl-value" id="pl-row-${isin}" style="color:#999;">—</span><div id="pl-row-net-${isin}" style="font-size:0.75em;color:#8b949e;margin-top:2px;">—</div></div>
-          <div><button class="btn-pf-save" onclick="savePortfolioSL_TP('${isin}')" style="background:#238636;color:#fff;border:none;padding:9px 16px;border-radius:4px;cursor:pointer;font-weight:700;font-size:0.95em;">💾 Salva</button></div>
-        </div>
-        <div style="margin-top:8px;font-size:0.75em;color:#8b949e;">${p.order_parallel_ok
-          ? `${p.broker || 'Directa'} supporta Stop e Limite (TP) attivi in parallelo (OCO) — piazza entrambi subito.`
-          : `Prezzo Stop Personale (Trigger) e Prezzo Limite Personale = i due valori che hai davvero inserito sull'ordine Stop su ${p.broker || 'Directa'} (coppia Trigger+Limite di un vero ordine Stop) — il P&L qui sotto si basa sul Prezzo Limite Personale, il prezzo di esecuzione garantito. Target TP = il livello a cui punti al rialzo, da piazzare come ordine <strong>Limite</strong> separato (non lo stesso ordine Stop) quando ci arrivi — su ${p.broker || 'Directa'} NON può restare attivo in parallelo allo Stop (stesse quote impegnate, ordine rifiutato). Quando il prezzo si avvicina: cancella lo Stop e piazza il Limite. 🔶 = Stop stretto perché il prezzo è entro il 3% dal TP.`}</div>
-      </td>
-    </tr>
-    <tr class="history-row" id="pf-hist-${isin}" style="display:none;">
-      <td colspan="10"><div id="hist-wrap-${isin}" style="padding:12px;color:#555;text-align:center;font-size:0.8em">Caricamento...</div></td>
-    </tr>`;
-  }).join('');
-  
-  tableHtml += '</tbody></table>';
-  return tableHtml;
-}
+
 
 // Helper: genera il bottone "+PORTAFOGLIO"
-function getPortfolioButton(isin) {
-  if (!isin) return '';
-  const inPf = portfolio_isins && portfolio_isins.has(isin);
-  return `<button class="btn-portfolio-add ${inPf?'in-portfolio':''}" onclick="event.stopPropagation();openPortfolioModal('${isin}')" title="${inPf?'Nel portafoglio':'Aggiungi al portafoglio'}" style="background:none;border:none;cursor:pointer;color:${inPf?'#28a745':'#8b949e'};font-size:0.9em;padding:0 4px;">${inPf?'✓ Port':'+ Port'}</button>`;
-}
 
-function togglePortfolioSection() {
-  portfolioSectionOpen = !portfolioSectionOpen;
-  const body = document.getElementById('portfolioBody');
-  const tog  = document.getElementById('portfolioToggle');
-  if (body) body.style.display = portfolioSectionOpen ? 'block' : 'none';
-  if (tog)  tog.innerHTML = portfolioSectionOpen ? '&#9650;' : '&#9660;';
-  if (portfolioSectionOpen) loadPortfolio();
-}
 
-function togglePortfolioSL(isin) {
-  const slRow = document.getElementById('pf-sl-' + isin);
-  if (!slRow) return;
-  const isOpen = slRow.style.display !== 'none';
-  if (isOpen) {
-    slRow.style.display = 'none';
-  } else {
-    slRow.style.display = 'table-row';
-    // Load SL data for this ISIN
-    loadPortfolioSLData(isin);
-  }
-}
 
-async function loadPortfolioSLData(isin) {
-  try {
-    const resp = await fetch('/api/portfolio-sl?isin=' + encodeURIComponent(isin));
-    if (!resp.ok) return;
-    const data = await resp.json();
-    const pos = data.positions?.[0];
-    if (pos) {
-      document.getElementById('sl-sugg-' + isin).textContent = pos.sl_suggested ? '€' + pos.sl_suggested.toFixed(4) : '—';
-      document.getElementById('tp-sugg-' + isin).textContent = pos.sg_suggested ? '€' + pos.sg_suggested.toFixed(4) : '—';
-      if (!document.getElementById('sl-pers-' + isin).value) {
-        document.getElementById('sl-pers-' + isin).value = pos.sl_inserted || '';
-      }
-      const triggerPersInput = document.getElementById('trigger-pers-' + isin);
-      if (triggerPersInput && !triggerPersInput.value) {
-        triggerPersInput.value = pos.trigger_inserted || '';
-      }
-      window.portfolioSharesMap = window.portfolioSharesMap || {};
-      window.portfolioSharesMap[isin] = pos.shares || null;
-      updatePortfolioRowPL(isin, pos.entry_price);
-    }
-  } catch(e) {
-    console.log('Error loading portfolio SL:', e);
-  }
-}
 
-async function savePortfolioSL_TP(isin) {
-  const slValue = document.getElementById('sl-pers-' + isin)?.value;
-  const triggerValue = document.getElementById('trigger-pers-' + isin)?.value;
 
-  if (!slValue && !triggerValue) {
-    alert('Inserisci almeno Prezzo Limite Personale o Prezzo Stop Personale (Trigger)');
-    return;
-  }
 
-  try {
-    const slParsed = slValue ? parseLocaleFloat(slValue) : null;
-    const triggerParsed = triggerValue ? parseLocaleFloat(triggerValue) : null;
 
-    if ((slValue && isNaN(slParsed)) || (triggerValue && isNaN(triggerParsed))) {
-      alert('❌ Valore non valido — usa solo numeri (es. 244,70 o 244.70)');
-      return;
-    }
 
-    const resp = await fetch('/api/accept-sl-suggestion', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        isin: isin,
-        sl_value: slParsed,
-        trigger_value: triggerParsed
-      })
-    });
 
-    if (resp.ok) {
-      alert('✅ Salvato');
-      await loadPortfolioSLData(isin);
-    } else {
-      const errText = await resp.text().catch(() => '');
-      alert('❌ Errore nel salvataggio' + (errText ? ' (' + errText + ')' : ''));
-    }
-  } catch(e) {
-    alert('❌ Errore nel salvataggio: ' + e.message);
-  }
-}
 
 async function toggleEtfHistory(isin) {
   const histRow = document.getElementById('pf-hist-' + isin);
@@ -1823,159 +1343,21 @@ function renderHistory(isin, history) {
   </table>`;
 }
 
-function openPortfolioModal(isin) {
-  pfEditMode = false;
-  const etf = allEtfMap[isin] || {};
-  document.getElementById('pfModalTitle').textContent = '📈 Aggiungi al Portafoglio';
-  document.getElementById('pfSubmitBtn').textContent  = 'Aggiungi';
-  document.getElementById('pfIsin').value       = isin;
-  document.getElementById('pfFundName').value   = etf.nome || isin;
-  document.getElementById('pfEntryDate').value  = new Date().toISOString().split('T')[0];
-  document.getElementById('pfEntryPrice').value = etf.price ? etf.price.toFixed(4) : '';
-  document.getElementById('pfBroker').value     = 'Directa';
-  document.getElementById('portfolioModal').classList.add('open');
-  setTimeout(() => document.getElementById('pfEntryPrice').focus(), 100);
-}
 
-function openEditPortfolioModal(isin) {
-  pfEditMode = true;
-  const etf = allEtfMap[isin] || {};
-  const pf  = portfolioMap[isin] || {};
-  document.getElementById('pfModalTitle').textContent = '✏️ Modifica Acquisto';
-  document.getElementById('pfSubmitBtn').textContent  = 'Salva Modifiche';
-  document.getElementById('pfIsin').value       = isin;
-  document.getElementById('pfFundName').value   = pf.fund_name || etf.nome || isin;
-  document.getElementById('pfEntryDate').value  = pf.entry_date ? pf.entry_date.substring(0,10) : '';
-  document.getElementById('pfEntryPrice').value = pf.entry_price ? parseFloat(pf.entry_price).toFixed(4) : '';
-  document.getElementById('pfBroker').value     = pf.broker || 'Directa';
-  document.getElementById('portfolioModal').classList.add('open');
-  setTimeout(() => document.getElementById('pfEntryPrice').focus(), 100);
-}
 
-function closePortfolioModal() {
-  document.getElementById('portfolioModal').classList.remove('open');
-}
 
-async function submitPortfolioEntry() {
-  const isin       = document.getElementById('pfIsin').value;
-  const fundName   = document.getElementById('pfFundName').value;
-  const entryDate  = document.getElementById('pfEntryDate').value;
-  const entryPrice = parseFloat(document.getElementById('pfEntryPrice').value);
-  const broker     = document.getElementById('pfBroker').value;
-  if (!isin || !entryDate || isNaN(entryPrice) || entryPrice <= 0) {
-    alert('Compila tutti i campi correttamente (Prezzo deve essere > 0)');
-    return;
-  }
-  try {
-    const url    = pfEditMode ? '/api/portfolio/' + isin : '/api/portfolio';
-    const method = pfEditMode ? 'PUT' : 'POST';
-    const etfData = allEtfMap[isin] || {};
-    const categoria = etfData.categoria || '';
-    const res = await fetch(url, {
-      method,
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({isin, entry_date:entryDate, entry_price:entryPrice, fund_name:fundName, categoria, broker})
-    });
-    const data = await res.json();
-    if (res.ok) {
-      closePortfolioModal();
-      if (!pfEditMode) portfolioIsins.add(isin);
-      historyCache = {};
-      renderDashboard();
-      if (!portfolioSectionOpen) togglePortfolioSection();
-      else loadPortfolio();
-    } else {
-      alert('Errore: ' + (data.error || 'Errore sconosciuto'));
-    }
-  } catch(e) { alert('Errore di rete: ' + e.message); }
-}
 
-function openSellModal(isin) {
-  const etf = allEtfMap[isin] || {};
-  const pfEntry = portfolioMap[isin] || {};
-  const isPartial = pfEntry.is_partial || false;
 
-  document.getElementById('sellIsin').value      = isin;
-  document.getElementById('sellFundName').value  = etf.nome || isin;
-  document.getElementById('sellExitDate').value  = new Date().toISOString().split('T')[0];
-  document.getElementById('sellExitPrice').value = etf.price ? etf.price.toFixed(4) : '';
 
-  document.getElementById('sellModalTitle').textContent = isPartial
-    ? '🦶 Chiudi Posizione (10% residuo)' : '💰 Registra Vendita';
 
-  // Info piede dentro
-  const infoEl = document.getElementById('sellPartialInfo');
-  infoEl.style.display = isPartial ? 'block' : 'none';
-  if (isPartial) {
-    document.getElementById('sellPartialDate').textContent  = pfEntry.partial_exit_date  || '?';
-    document.getElementById('sellPartialPrice').textContent = pfEntry.partial_exit_price != null
-      ? parseFloat(pfEntry.partial_exit_price).toFixed(4) : '?';
-  }
 
-  // Bottoni: se già partial → solo "Chiudi 10%"; altrimenti full/partial
-  document.getElementById('sellActionsFull').style.display    = isPartial ? 'none'  : 'flex';
-  document.getElementById('sellActionsPartial').style.display = isPartial ? 'flex'  : 'none';
 
-  document.getElementById('sellModal').classList.add('open');
-  setTimeout(() => document.getElementById('sellExitPrice').focus(), 100);
-}
 
-function closeSellModal() {
-  document.getElementById('sellModal').classList.remove('open');
-}
 
-async function submitSell(mode) {
-  const isin      = document.getElementById('sellIsin').value;
-  const exitDate  = document.getElementById('sellExitDate').value;
-  const exitPrice = parseFloat(document.getElementById('sellExitPrice').value);
-  if (!isin || !exitDate || isNaN(exitPrice) || exitPrice <= 0) {
-    alert('Compila tutti i campi correttamente (Prezzo deve essere > 0)');
-    return;
-  }
-  const endpoint = mode === 'partial'
-    ? `/api/portfolio/${isin}/partial-exit`
-    : `/api/portfolio/${isin}/exit`;
-  try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({exit_date:exitDate, exit_price:exitPrice})
-    });
-    const data = await res.json();
-    if (res.ok) {
-      closeSellModal();
-      if (mode === 'full') {
-        portfolioIsins.delete(isin);
-        delete portfolioMap[isin];
-      } else {
-        // Piede Dentro: ETF rimane in portfolio, aggiorna stato locale
-        if (portfolioMap[isin]) {
-          portfolioMap[isin].is_partial = true;
-          portfolioMap[isin].partial_exit_date  = exitDate;
-          portfolioMap[isin].partial_exit_price = exitPrice;
-        }
-      }
-      historyCache = {};
-      renderDashboard();
-      if (portfolioSectionOpen) loadPortfolio();
-    } else {
-      alert('Errore: ' + (data.error || 'Errore sconosciuto'));
-    }
-  } catch(e) { alert('Errore di rete: ' + e.message); }
-}
 
-async function removeFromPortfolio(isin) {
-  if (!confirm('Rimuovere ' + (allEtfMap[isin]?.nome || isin) + ' dal portafoglio?')) return;
-  try {
-    const res = await fetch('/api/portfolio/' + isin, {method:'DELETE'});
-    if (res.ok) {
-      portfolioIsins.delete(isin);
-      delete historyCache[isin];
-      renderDashboard();
-      loadPortfolio();
-    }
-  } catch(e) { alert('Errore: ' + e.message); }
-}
+
+
+
 
 // ── Health ─────────────────────────────────────────────────────────────────
 function toggleHealthPanel() {
@@ -2410,8 +1792,7 @@ function renderDetailChart(history, days) {
   if (entryIdx === -1 && entryDate && labels.length > 0 && entryDate > labels[labels.length - 1])
     entryIdx = labels.length - 1;
 
-  // Acquisto personale da portfolioMap (cyan — data acquisto reale)
-  const pfEntry    = portfolioMap[isin] || {};
+  const pfEntry    = {};   // portafoglio personale rimosso
   const pfDate     = pfEntry.entry_date ? pfEntry.entry_date.substring(0,10) : null;
   const pfPrice    = pfEntry.entry_price ? parseFloat(pfEntry.entry_price) : null;
   let pfIdx = pfDate ? labels.findIndex(l => l >= pfDate) : -1;
@@ -2653,104 +2034,12 @@ function adxColor(v) {
 }
 
 // ─── PORTFOLIO STOP LOSS ────────────────────────────────────────────
-async function loadPortfolioSL() {
-  try {
-    const resp = await fetch('/api/portfolio-sl');
-    if (!resp.ok) {
-      console.warn('loadPortfolioSL: API error status', resp.status);
-      return;
-    }
-    const data = await resp.json();
-    if (data.positions && data.positions.length > 0) {
-      console.log('loadPortfolioSL: rendering', data.positions.length, 'positions');
-      renderPortfolioSL(data.positions);
-    } else {
-      console.log('loadPortfolioSL: no positions found');
-    }
-  } catch (e) {
-    console.error('Errore caricamento portfolio SL:', e);
-  }
-}
-
-function renderPortfolioSL(positions) {
-  const slPanel2 = document.getElementById('slPanel');
-  if (!slPanel2) {
-    console.warn('renderPortfolioSL: slPanel non trovato nel DOM');
-    return;
-  }
-
-  let html = `
-    <div style="font-weight: 600; font-size: 16px; margin-bottom: 15px; color: #58a6ff;">
-      🛡️ Stop Loss Portafoglio AZIONARIO (${positions.length} posizioni)
-    </div>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-      <thead>
-        <tr style="background: #161b22; border-bottom: 1px solid #30363d;">
-          <th style="padding: 10px; text-align: left; color: #8b949e;">Ticker</th>
-          <th style="padding: 10px; text-align: right; color: #8b949e;">Entry</th>
-          <th style="padding: 10px; text-align: right; color: #8b949e;">Corrente</th>
-          <th style="padding: 10px; text-align: right; color: #8b949e;">Guadagno</th>
-          <th style="padding: 10px; text-align: right; color: #8b949e;">SL Inserito</th>
-          <th style="padding: 10px; text-align: right; color: #8b949e;">SL Consigliato</th>
-        </tr>
-      </thead>
-      <tbody>
-  `;
-
-  positions.forEach((pos, i) => {
-    const entryP = parseFloat(pos.entry_price).toFixed(4);
-    const currP = parseFloat(pos.current_price).toFixed(4);
-    const pctChg = pos.pct_change;
-    const slIns = pos.sl_inserted ? parseFloat(pos.sl_inserted).toFixed(4) : '—';
-    const slSugg = parseFloat(pos.sl_suggested).toFixed(4);
-
-    const pctCol = pctChg > 0 ? '#3fb950' : pctChg < 0 ? '#f85149' : '#8b949e';
-
-    let slStatus = '✅ OK';
-    let slCol = '#3fb950';
-    if (currP < slSugg) {
-      slStatus = '⚠️ SOTTO';
-      slCol = '#f85149';
-    } else if (currP < slSugg * 1.02) {
-      slStatus = '⚡ VICINO';
-      slCol = '#d29922';
-    }
 
 
-    const bgRow = i % 2 === 0 ? 'transparent' : '#0d1117';
 
-    html += `
-      <tr style="background: ${bgRow}; border-bottom: 1px solid #30363d;">
-        <td style="padding: 10px;"><strong style="color: #58a6ff;">${pos.ticker}</strong></td>
-        <td style="padding: 10px; text-align: right;"><span style="color: #ffffff; cursor: help;" title="Entry price">€${entryP}</span></td>
-        <td style="padding: 10px; text-align: right;">€${currP}</td>
-        <td style="padding: 10px; text-align: right; color: ${pctCol};">
-          <strong>${pctChg > 0 ? '+' : ''}${pctChg.toFixed(2)}%</strong>
-        </td>
-        <td style="padding: 10px; text-align: right; color: #90ee90; font-weight: bold; cursor: help;" title="Stop Loss Inserito">€${slIns}</td>
-        <td style="padding: 10px; text-align: right; color: ${slCol}; font-weight: bold; cursor: help;" title="Stop Loss Suggerito">€${slSugg}</td>
-      </tr>
-    `;
-  });
-
-  html += `
-      </tbody>
-    </table>
-    <div style="margin-top: 12px; font-size: 11px; color: #8b949e;">
-      <strong>Legenda:</strong><br>
-      <span style="color: #ffffff;">● </span>Entry Price (bianco nel grafico)<br>
-      <span style="color: #90ee90;">● </span>SL Inserito: Lo imposti tu manualmente<br>
-      <span style="color: #58a6ff;">● </span>SL Consigliato: Aggiornato automaticamente ogni monitor (trailing stop dinamico)
-    </div>
-  `;
-
-  slPanel2.innerHTML = html;
-}
 
 // Carica SL ogni volta che viene aggiornato il dashboard
-async function autoRefreshSL() {
-  setInterval(loadPortfolioSL, 60000);  // Ogni minuto
-}
+
 
 // Chiama al caricamento iniziale
 // Carica parametri dinamicamente dal server
@@ -2832,8 +2121,6 @@ async function loadAndDisplayParameters() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  loadPortfolioSL();
-  autoRefreshSL();
   loadAndDisplayParameters();  // Carica parametri dinamici dal server
 });
 
@@ -2890,148 +2177,11 @@ function updatePLCalc() {
   }
 }
 
-function updatePortfolioRowPL(isin, entryPrice) {
-  try {
-    const plDisplay = document.getElementById('pl-row-' + isin);
-    const plNetDisplay = document.getElementById('pl-row-net-' + isin);
-    if (!plDisplay) return;
 
-    const slPersInput = document.getElementById('sl-pers-' + isin);
-    const slValue = slPersInput ? parseLocaleFloat(slPersInput.value) : NaN;
-    const shares = (window.portfolioSharesMap || {})[isin];
 
-    if (!entryPrice || !slValue || slValue <= 0 || !shares || shares <= 0) {
-      plDisplay.textContent = '—';
-      plDisplay.style.color = '#999';
-      if (plNetDisplay) plNetDisplay.textContent = shares ? '—' : 'imposta le quote nel dettaglio ETF';
-      return;
-    }
 
-    const pctChange = ((slValue - entryPrice) / entryPrice) * 100;
-    const absGainLoss = (slValue - entryPrice) * shares;
-    const color = absGainLoss < 0 ? '#f85149' : '#3fb950';
-    const sign = absGainLoss >= 0 ? '+' : '';
 
-    plDisplay.textContent = `${sign}${absGainLoss.toFixed(2)}€ (${sign}${pctChange.toFixed(2)}%)`;
-    plDisplay.style.color = color;
 
-    if (plNetDisplay) {
-      const afterCommissions = absGainLoss - DIRECTA_COMMISSION_ROUNDTRIP;
-      const tax = Math.max(afterCommissions, 0) * CAPITAL_GAIN_TAX_RATE;
-      const netGainLoss = afterCommissions - tax;
-      const netSign = netGainLoss >= 0 ? '+' : '';
-      plNetDisplay.textContent = `netto: ${netSign}${netGainLoss.toFixed(2)}€ — €5+5 comm., 26% tasse`;
-      plNetDisplay.style.color = netGainLoss < 0 ? '#f85149' : '#3fb950';
-    }
-  } catch(e) {
-    console.error('Errore in updatePortfolioRowPL:', e);
-  }
-}
-
-async function loadDetailSL() {
-  const isin = currentDetailIsin;
-  const ticker = currentDetailTicker;
-  if (!isin && !ticker) return;
-
-  try {
-    // Clear fields BEFORE fetching to prevent showing stale data while loading
-    const elEntry = document.getElementById('entryPriceDisplay');
-    const elSLSugg = document.getElementById('slSuggestedInput');
-    const elSGSugg = document.getElementById('sgSuggestedInput');
-    const elSLIns = document.getElementById('slInsertedInput');
-    const elShares = document.getElementById('sharesInput');
-
-    if (elEntry) elEntry.value = 'Caricamento...';
-    if (elSLSugg) elSLSugg.value = '—';
-    if (elSGSugg) elSGSugg.value = '—';
-    if (elSLIns) elSLIns.value = '';
-    if (elShares) elShares.value = '';
-
-    // Pass ISIN as query parameter so backend filters at source
-    const query = isin ? `?isin=${encodeURIComponent(isin)}` : '';
-    const resp = await fetch('/api/portfolio-sl' + query);
-    if (!resp.ok) return;
-    const data = await resp.json();
-
-    // Backend now returns only the requested ISIN (if query param provided)
-    const pos = data.positions?.[0] || data.positions?.find(p => p.isin === isin || p.ticker === ticker);
-    const slPanel = document.getElementById('slManagementPanel');
-
-    if (pos) {
-      if (slPanel) slPanel.style.display = 'flex';
-      if (elEntry) elEntry.value = pos.entry_price ? '€' + pos.entry_price.toFixed(4) : '—';
-      if (elSLSugg) elSLSugg.value = pos.stop_loss_inserted ? '€' + pos.stop_loss_inserted.toFixed(4) : (pos.sl_suggested ? '€' + pos.sl_suggested.toFixed(4) : '—');
-      const slSuggLabel = document.getElementById('slSuggLabel');
-      if (slSuggLabel) slSuggLabel.textContent = 'Prezzo Stop (Trigger)' + (pos.stop_tightened ? ' 🔶' : '') + (pos.stage ? ' [' + pos.stage + ']' : '');
-      if (elSGSugg) elSGSugg.value = pos.sg_suggested ? '€' + pos.sg_suggested.toFixed(4) : '—';
-      if (elSLIns) elSLIns.value = pos.sl_inserted || '';
-      if (elShares) elShares.value = pos.shares || '';
-      const slPersLabel = document.getElementById('slPersLabel');
-      if (slPersLabel) slPersLabel.textContent = pos.order_parallel_ok ? 'SL Personale' : 'Prezzo Limite Personale';
-      if (elSLIns) elSLIns.placeholder = pos.order_parallel_ok ? 'Valore SL' : 'Prezzo limite reale, non trigger';
-      const plCalcLabel = document.getElementById('plCalcLabel');
-      if (plCalcLabel) plCalcLabel.textContent = pos.order_parallel_ok ? 'P&L se attivi SL' : 'P&L al Prezzo Limite Personale';
-      window.detailSLData = pos;
-      setTimeout(() => updatePLCalc(), 100); // Calcola P&L con i valori caricati
-    } else {
-      if (slPanel) slPanel.style.display = 'none';
-      // Keep loading indicators visible to show that no data was found
-      if (elEntry) elEntry.value = '—';
-    }
-  } catch(e) {
-    console.log('SL load error:', e);
-    document.getElementById('slManagementPanel').style.display = 'none';
-  }
-}
-
-async function saveStopLoss() {
-  try {
-    const slValue = parseLocaleFloat(document.getElementById('slInsertedInput').value);
-    const shares = parseLocaleFloat(document.getElementById('sharesInput').value);
-
-    console.log('saveStopLoss: slValue=', slValue, 'shares=', shares, 'isin=', currentDetailIsin);
-
-    if (!slValue || slValue <= 0) {
-      alert('❌ Inserisci un valore SL valido');
-      return;
-    }
-
-    if (!shares || shares <= 0) {
-      alert('❌ Inserisci un numero di quote valido');
-      return;
-    }
-
-    if (!currentDetailIsin) {
-      alert('❌ ISIN non trovato — ricarica il modal');
-      console.error('currentDetailIsin is undefined');
-      return;
-    }
-
-    const resp = await fetch('/api/accept-sl-suggestion', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        isin: currentDetailIsin,
-        sl_value: slValue,
-        shares: shares
-      })
-    });
-
-    const respText = await resp.text();
-    console.log('Server response:', resp.status, respText);
-
-    if (resp.ok) {
-      alert('✅ Stop Loss e Quote salvati!');
-      await loadDetailSL();
-      if (detailChart) detailChart.draw();
-    } else {
-      alert('❌ Errore nel salvataggio (status ' + resp.status + ')');
-    }
-  } catch(e) {
-    console.error('saveStopLoss error:', e);
-    alert('❌ Errore: ' + e.message);
-  }
-}
 
 </script>
 </body>

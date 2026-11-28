@@ -1153,11 +1153,7 @@ class ETFMonitor:
         # chiamato ogni giorno per il suo side-effect reale: aggiorna lo snapshot
         # last_buy_count/last_level/last_regime letto da app.py /api/favorites per
         # mostrare i delta giorno-su-giorno nella dashboard — non è solo per l'email.
-        if send_daily_report:
-            try:
-                self._build_favorites_digest(results)
-            except Exception as e:
-                add_log(f"⚠️  Errore aggiornamento snapshot Preferiti: {e}")
+        # Preferiti rimossi (2026-11-28): nessuno snapshot da aggiornare.
 
         # STEP 8 — Sincronizzazione automatica L1 → portafoglio DISATTIVATA (2026-11-28):
         # le posizioni le registra solo l'utente, dal PAC importato da Directa.
