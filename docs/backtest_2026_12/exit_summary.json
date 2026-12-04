@@ -1,0 +1,68 @@
+{
+  "V0": {
+    "IN": {
+      "N": 124,
+      "WR_%": 59.7,
+      "PF": 1.85,
+      "avg_net_%": 1.09,
+      "tot_net_EUR": 13490.0,
+      "MaxDD_EUR": 4827.0,
+      "SL_rate_%": 91.9,
+      "open_at_end": 14
+    },
+    "OUT": {
+      "N": 74,
+      "WR_%": 44.6,
+      "PF": 1.2,
+      "avg_net_%": 0.36,
+      "tot_net_EUR": 2663.0,
+      "MaxDD_EUR": 3569.0,
+      "SL_rate_%": 90.5,
+      "open_at_end": 14
+    }
+  },
+  "U1": {
+    "IN": {
+      "N": 129,
+      "WR_%": 58.1,
+      "PF": 1.2,
+      "avg_net_%": 0.25,
+      "tot_net_EUR": 3235.0,
+      "MaxDD_EUR": 5458.0,
+      "SL_rate_%": 96.9,
+      "open_at_end": 9
+    },
+    "OUT": {
+      "N": 93,
+      "WR_%": 55.9,
+      "PF": 1.07,
+      "avg_net_%": 0.1,
+      "tot_net_EUR": 938.0,
+      "MaxDD_EUR": 5541.0,
+      "SL_rate_%": 97.8,
+      "open_at_end": 9
+    }
+  },
+  "U2": {
+    "IN": {
+      "N": 121,
+      "WR_%": 55.4,
+      "PF": 2.27,
+      "avg_net_%": 1.86,
+      "tot_net_EUR": 22465.0,
+      "MaxDD_EUR": 4444.0,
+      "SL_rate_%": 86.0,
+      "open_at_end": 17
+    },
+    "OUT": {
+      "N": 70,
+      "WR_%": 40.0,
+      "PF": 1.08,
+      "avg_net_%": 0.17,
+      "tot_net_EUR": 1215.0,
+      "MaxDD_EUR": 4147.0,
+      "SL_rate_%": 90.0,
+      "open_at_end": 17
+    }
+  }
+}
