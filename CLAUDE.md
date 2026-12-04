@@ -333,6 +333,12 @@ Ogni ETF è assegnato a un "livello" che dice cosa fare:
 
 ### L1 — Come Si Entra (7 Condizioni TUTTE Obbligatorie — Oppure Smart 6/7 MACD)
 
+> ⚠️ **Stato reale verificato 2026-12-04 (da `config/etf_families.yaml`, prevale su qualunque altra riga di questo documento)**:
+> - `use_smart_6_7_macd: true` **solo** su `equity_sviluppati`. Le altre famiglie, incluse `mercati_emergenti`, `settoriali_growth`, `oro_metalli_preziosi`, `metalli_industriali`, sono `false`. Le frasi che dicono "5 famiglie core promosse" non corrispondono al YAML.
+> - Con smart attivo, un 6/7 con MACD ok diventa 7/7 **qualunque sia** la condizione mancante, spazio residuo incluso. Nel monitor viene mostrato come `N/7 ★ smart` con la condizione mancante indicata.
+> - `min_buy_count` è 7 o 8 a seconda della famiglia (8 per quelle bloccate il 2026-08-24), non "7 per tutte". La frase "zero tolleranza" vale solo per le famiglie con smart disattivato.
+> - Spazio residuo: `max(distanza_resistenza, ATR% × atr_multiplier) ≥ min_reward_pct` (per famiglia). La resistenza include ancora la candela odierna (`iloc[-30:]`): correzione in attesa di backtest, non applicata.
+
 **SPECIFICA CORRETTA** (dal Prompt di implementazione STEP 3 v4.0):
 
 L1 richiede **TUTTE e 7** le seguenti condizioni (oppure **6/7 con MACD obbligatorio** se `use_smart_6_7_macd: true`):

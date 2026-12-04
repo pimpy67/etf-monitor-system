@@ -841,6 +841,20 @@ function clearSearch() {
 // Gli ETF sotto soglia vengono nascosti (non in grigio).
 function isBond(e) { return String(e.asset_class || '').toLowerCase() === 'bond'; }
 function scoreOf(e) { return isBond(e) ? (e.bond_conditions ?? 0) : (e.buy_count ?? 0); }
+// Conteggio REALE delle 7 condizioni (per la visualizzazione). Quando la regola
+// use_smart_6_7_macd promuove un 6/7 a 7/7 (buy_count), il badge mostra il conteggio
+// vero + ★ e nomina la condizione mancante. La decisione (buy_count) non cambia.
+const L1_FLAG_LABELS = {
+  allineamento_ok: 'Allineamento', persistenza_ok: 'Persistenza', rsi_ok: 'RSI',
+  distance_ok: 'Distanza EMA20', adx_ok: 'ADX', macd_ok: 'MACD', space_residuo_ok: 'Spazio residuo',
+};
+function smartDisplay(e) {
+  const c = e.conditions || {};
+  const trues = Object.keys(L1_FLAG_LABELS).filter(k => c[k] === true);
+  const missing = Object.keys(L1_FLAG_LABELS).filter(k => c[k] !== true).map(k => L1_FLAG_LABELS[k]);
+  const smart = c.smart_6_7_triggered === true;
+  return { n: trues.length, smart, missing, decision: e.buy_count || 0 };
+}
 function passaFiltroSoglie(e) {
   if (String(e.asset_class || '').toLowerCase() === 'bond') return (e.bond_conditions ?? -1) >= 4;
   return (e.buy_count ?? -1) >= 6;
@@ -964,7 +978,11 @@ function renderETFRow(e, lvl) {
   if (lvl === 1) {
     const partialBadge = c.partial_exit
       ? `<span title="Regola D: RSI>78 — vendi 90%, tieni 10%" style="margin-left:4px;font-size:0.75em;color:#ff8c00;font-weight:700;">90%↓</span>` : '';
-    condCell = `<span class="buy-count bc${bc}">${bc}/7</span> <span class="cond-dots">${condDot(c.allineamento_ok,'A','Allineamento')}${condDot(c.persistenza_ok,'P','Persistenza')}${condDot(c.rsi_ok,'R','RSI range')}${condDot(c.distance_ok,'D','Distanza EMA20')}${condDot(c.adx_ok,'X','ADX')}${condDot(c.macd_ok,'M','MACD momentum')}${condDot(c.space_residuo_ok,'S','Spazio residuo')}</span>${partialBadge}`;
+    const sd = smartDisplay(e);
+    const countTxt = sd.smart
+      ? `<span class="buy-count bc${sd.n}" title="Smart 6/7 MACD: promosso a 7/7 senza ${sd.missing.join(', ')}">${sd.n}/7 ★ smart</span>`
+      : `<span class="buy-count bc${bc}">${bc}/7</span>`;
+    condCell = `${countTxt} <span class="cond-dots">${condDot(c.allineamento_ok,'A','Allineamento')}${condDot(c.persistenza_ok,'P','Persistenza')}${condDot(c.rsi_ok,'R','RSI range')}${condDot(c.distance_ok,'D','Distanza EMA20')}${condDot(c.adx_ok,'X','ADX')}${condDot(c.macd_ok,'M','MACD momentum')}${condDot(c.space_residuo_ok,'S','Spazio residuo')}</span>${partialBadge}`;
   } else if (lvl === 0 && e.drawdown_from_peak != null) {
     condCell = `<span class="dd-pill">-${fmtNum(e.drawdown_from_peak,1)}%</span>`;
   } else if (bond) {
@@ -1627,7 +1645,11 @@ function renderL1CondPanel(e) {
       ['macd_ok',         `MACD momentum${macdNote}`],
       ['space_residuo_ok', `Spazio residuo minimo${spaceNote}`],
     ];
-    return `<div class="cond-title">Condizioni AZIONARIO (${e.buy_count||0}/7)</div>
+    const sd = smartDisplay(e);
+    const titleTxt = sd.smart
+      ? `Condizioni AZIONARIO (${sd.n}/7 ★ smart — regola 6/7 MACD, manca: ${sd.missing.join(', ')})`
+      : `Condizioni AZIONARIO (${e.buy_count||0}/7)`;
+    return `<div class="cond-title">${titleTxt}</div>
       <div class="cond-grid">${condMap.map(([k,label]) => {
         const ok = cond[k], dc = ok===true?'ok':ok===false?'no':'na';
         return `<div class="cond-item"><div class="cond-dot ${dc}"></div><span>${label}</span></div>`;
