@@ -15,6 +15,15 @@ multi-finestra.
 > scratchpad (`/private/tmp/...`) per i file di output dei batch originali. Il test
 > multi-finestra non li usa.
 
+## Contesto di produzione
+
+- Sia la baseline di produzione M0 sia la variante M2 includono già `use_smart_6_7_macd: true`
+  per `equity_sviluppati` (`config/etf_families.yaml`, riga 32). Quindi la regola 6/7 con MACD
+  obbligatorio è parte della baseline, non una modifica introdotta da M2.
+- Le simulazioni in `bt_engine2.py` usano `require_macd=True`, cioè lo stesso vincolo sul MACD.
+- Verifica in sola lettura sulla VPS (2026-12-04): GLUX.PA e CACC.PA risultano in L1 con
+  buy_count 7, promossi da 6/7 dalla regola smart, con "Spazio residuo" mancante.
+
 ## Periodi
 
 - **IN (in-sample):** 2023-08-05 → 2025-08-05
